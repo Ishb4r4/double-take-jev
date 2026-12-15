@@ -1,4 +1,4 @@
-import { build as bundle } from "esbuild";
+import { build as bundle, transform } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { model } from "./mesh.mjs";
@@ -38,7 +38,12 @@ export async function build(source, report, dir, assets, request) {
     licenses += (await readFile("node_modules/" + folder + "/LICENSE", "utf8")) + "\n";
   }
   licenses += "\nfflate\n" + (await readFile("node_modules/fflate/LICENSE", "utf8"));
-  const css = await readFile("web/style.css", "utf8");
+  const styles = (
+    await Promise.all(
+      ["style", "classic", "duel", "match", "video"].map((n) => readFile("web/" + n + ".css", "utf8")),
+    )
+  ).join("\n");
+  const css = (await transform(styles, { loader: "css", minify: true, target: "es2022" })).code;
   const js = await bundle({
     entryPoints: ["web/main.js"],
     bundle: true,
@@ -56,10 +61,11 @@ export async function build(source, report, dir, assets, request) {
     fallback: await dataURL("assets/solid.webp", "image/webp"),
     puzzle: "data:image/" + format + ";base64," + source.puzzle.toString("base64"),
   };
+  packet.archiveHash = digest(Buffer.from(packet.archive, "base64"));
   const icon = await dataURL("ref.png", "image/png");
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#09080c"><title>Double Take — TypeSafe Challenge</title>
+<meta name="theme-color" content="#09080c"><title>Double Take · One Lie Allowed</title>
 <link rel="icon" href="${icon}"><style>${head}${css}</style></head>
 <body><div id="app"></div><noscript>Double Take precisa de JavaScript. Please enable JavaScript to play.</noscript>
 <script type="application/json" id="packet">${safe(packet)}</script><script>${js.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script>

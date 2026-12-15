@@ -1,43 +1,18 @@
-import { unzipSync } from "fflate";
+import { archiveFor, loadError } from "./archive.js";
 import { labels } from "../src/code.mjs";
 
 // Use the embedded, byte-for-byte PNG files. The comparison marks are
 // separate layers. No coordinate or answer label is baked into any image.
-function unpack(text) {
-  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text);
-  const raw = atob(text),
-    out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-async function compareFiles(files, report) {
-  if (!globalThis.crypto?.subtle) return null;
-  const items = Object.entries(report.assets);
-  if (items.length !== 14) return false;
-  const matches = await Promise.all(
-    items.map(async ([key, expected]) => {
-      const hash = await crypto.subtle.digest("SHA-256", files["plates/" + key + ".png"]);
-      return Array.from(new Uint8Array(hash), (c) => c.toString(16).padStart(2, "0")).join("") === expected;
-    }),
-  );
-  return matches.every(Boolean);
-}
-
-export function inputs(root, s) {
+export async function inputs(root, s) {
   const { tr, icon, btn, escape, packet, report, live, download } = s;
   const { result, reading, evidence, deck } = report;
-  const archive = unpack(packet.archive);
-  const files = unzipSync(archive);
-  const plan = JSON.parse(new TextDecoder().decode(files["request.json"])).plan;
-  const urls = new Map();
+  root.innerHTML = '<h2 id="dialog-title">' + tr("Conferindo imagens…", "Checking images…") + "</h2>";
+  const data = await archiveFor(packet).catch(() => null);
+  if (!root.isConnected) return;
+  if (!data) return loadError(root, s, () => inputs(root, s));
+  const { archive, plan, url, verified } = data;
   function image(path, alt) {
-    if (!urls.has(path)) {
-      const arr = files[path];
-      let str = "";
-      for (let i = 0; i < arr.length; i += 16384) str += String.fromCharCode(...arr.subarray(i, i + 16384));
-      urls.set(path, "data:image/png;base64," + btoa(str));
-    }
-    return `<img src="${urls.get(path)}" alt="${escape(alt)}" draggable="false">`;
+    return `<img src="${url(path)}" alt="${escape(alt)}" draggable="false">`;
   }
   const name = live ? "Jev" : tr("Visão local", "Local vision");
   const items = [1, 2, 3, 4, tr("Grade", "Atlas")];
@@ -167,12 +142,8 @@ export function inputs(root, s) {
   root.querySelector("[data-do=archive]").onclick = () =>
     download("double-take-" + report.mode + "-inputs.zip", new Blob([archive], { type: "application/zip" }));
   render();
-  compareFiles(files, report)
-    .catch(() => false)
-    .then((valid) => {
-      if (valid === null || !root.isConnected) return;
-      verification.classList.toggle("good", valid);
-      verification.textContent = valid ? "14/14 PNG · SHA-256" : tr("Imagens divergentes", "Image mismatch");
-      if (!valid) board.replaceChildren();
-    });
+  if (verified) {
+    verification.classList.add("good");
+    verification.textContent = "14/14 PNG · SHA-256";
+  }
 }

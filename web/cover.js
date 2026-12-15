@@ -10,19 +10,38 @@ export function cover(container, packet, photo, reduced) {
     particles = container.querySelector(".particles");
   const solid = container.querySelector(".solid"),
     still = container.querySelector(".still");
-  still.src = packet.fallback;
-  let renderer;
-  try {
-    renderer = gem(solid, packet.model);
-  } catch {}
-  function fallback() {
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  reduced = motion.matches;
+  let renderer,
+    stopped = false;
+  function initSolid() {
+    try {
+      renderer = gem(solid, packet.model);
+    } catch {
+      renderer = null;
+    }
+    if (!renderer) return fallback();
+    solid.hidden = false;
+    still.hidden = true;
+    display.classList.remove("flat");
+  }
+  function fallback(event) {
+    // Allow the browser to restore a lost context; show the packaged image meanwhile.
+    event?.preventDefault();
     renderer = null;
     solid.hidden = true;
+    if (!still.hasAttribute("src")) still.src = packet.fallback;
     still.hidden = false;
     display.classList.add("flat");
   }
-  if (!renderer) fallback();
+  function restore() {
+    if (stopped) return;
+    initSolid();
+    sync();
+  }
   solid.addEventListener("webglcontextlost", fallback);
+  solid.addEventListener("webglcontextrestored", restore);
+  initSolid();
   const ctx = particles.getContext("2d"),
     random = rng(2142);
   const stars = packet.areas.map((a, i) => {
@@ -43,27 +62,35 @@ export function cover(container, packet, photo, reduced) {
       speed: (disk ? 1 : -1) * (0.035 + 0.045 * random()),
     };
   });
-  const dust = Array.from({ length: 820 }, () => [random(), random(), random()]);
+  const dust = Array.from({ length: matchMedia("(pointer: coarse)").matches ? 410 : 820 }, () => [
+    random(),
+    random(),
+    random(),
+  ]);
   const glow = document.createElement("canvas");
   glow.width = glow.height = 80;
-  const g = glow.getContext("2d"),
-    h = g.createRadialGradient(40, 40, 0, 40, 40, 40);
-  h.addColorStop(0, "#fff");
-  h.addColorStop(0.07, "#ffe6f8");
-  h.addColorStop(0.12, "#ff64ac");
-  h.addColorStop(0.3, "#fc197c77");
-  h.addColorStop(1, "#fd006400");
-  g.fillStyle = h;
-  g.fillRect(0, 0, 80, 80);
+  const g = glow.getContext("2d");
+  if (g) {
+    const h = g.createRadialGradient(40, 40, 0, 40, 40, 40);
+    h.addColorStop(0, "#fff");
+    h.addColorStop(0.07, "#ffe6f8");
+    h.addColorStop(0.12, "#ff64ac");
+    h.addColorStop(0.3, "#fc197c77");
+    h.addColorStop(1, "#fd006400");
+    g.fillStyle = h;
+    g.fillRect(0, 0, 80, 80);
+  }
 
   let width,
     height,
     dpr,
-    frame,
-    last = 0,
-    start = performance.now(),
+    frame = null,
+    last = null,
     current = 0,
-    suspended = false;
+    lastInput = 0,
+    suspended = false,
+    visible = true;
+  const started = performance.now();
   let drag = null,
     dx = 0,
     dy = 0,
@@ -74,17 +101,28 @@ export function cover(container, packet, photo, reduced) {
     tx = 0,
     ty = 0;
   function size() {
+    if (!canPaint()) return;
     width = display.offsetWidth;
     height = display.offsetHeight;
-    dpr = Math.min(2, devicePixelRatio, 1600 / width);
-    const quality = Math.min(2, devicePixelRatio * 1.5);
-    particles.width = Math.round(width * dpr);
-    particles.height = Math.round(height * dpr);
-    solid.width = solid.height = Math.min(1280, Math.round(solid.clientWidth * quality));
+    if (!width || !height) return;
+    // Bound the full particle buffer even on tall, high-DPI screens.
+    dpr = Math.min(1.5, devicePixelRatio, 1600 / Math.max(width, height));
+    const pw = Math.round(width * dpr),
+      ph = Math.round(height * dpr);
+    const side = Math.min(1280, Math.round(solid.clientWidth * Math.min(2, devicePixelRatio * 1.5)));
+    if (particles.width !== pw) particles.width = pw;
+    if (particles.height !== ph) particles.height = ph;
+    if (renderer && (solid.width !== side || solid.height !== side)) solid.width = solid.height = side;
     paint(current);
   }
   const observer = new ResizeObserver(size);
   observer.observe(display);
+  const inView = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting === visible) return;
+    visible = entry.isIntersecting;
+    sync();
+  });
+  inView.observe(display);
   function paint(t) {
     if (!width) return;
     const w = width,
@@ -100,6 +138,7 @@ export function cover(container, packet, photo, reduced) {
       still.style.transform = `perspective(800px) rotateY(${Math.sin(rotY) * 21}deg) rotateX(${Math.sin(rotX) * -14}deg) rotate(${roll * 0.35}rad)`;
     const y = Math.sin(0.88 * t) * u * 0.012;
     solid.style.translate = still.style.translate = `0 ${y}px`;
+    if (!ctx || !g) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.save();
@@ -180,70 +219,119 @@ export function cover(container, packet, photo, reduced) {
     }
     ctx.restore();
   }
-  function step(now) {
-    frame = requestAnimationFrame(step);
-    if (document.hidden || suspended || now - last < 1000 / 40) return;
-    last = now;
-    mx += (tx - mx) * 0.076;
-    my += (ty - my) * 0.076;
-    yaw += (dx - yaw) * 0.18;
-    pitch += (dy - pitch) * 0.18;
-    if (!drag) {
-      dx *= 0.925;
-      dy *= 0.925;
-    }
-    current = reduced ? 0 : (now - start) / 1000;
-    paint(current);
-    if (reduced && !drag && Math.abs(yaw) + Math.abs(pitch) < 0.001) {
-      cancelAnimationFrame(frame);
-      frame = 0;
+  function canPaint() {
+    return !stopped && !document.hidden && !suspended && visible;
+  }
+  function wake() {
+    if (frame === null && canPaint()) frame = requestAnimationFrame(step);
+  }
+  function sync() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = last = null;
+    drag = null;
+    tx = ty = 0;
+    if (canPaint()) {
+      size();
+      if (!reduced) wake();
     }
   }
+  function onMotionChange() {
+    reduced = motion.matches;
+    dx = dy = mx = my = yaw = pitch = current = 0;
+    sync();
+  }
+  function step(now) {
+    frame = null;
+    if (!canPaint()) return;
+    // With reduced motion, each input gets one direct draw and no spring-back.
+    if (reduced) {
+      yaw = dx;
+      pitch = dy;
+      paint(0);
+      return;
+    }
+    const elapsed = last === null ? 0 : Math.min(100, now - last);
+    const fps =
+      drag || (lastInput > 0 && now - lastInput < 850) ? 60 : now - (lastInput || started) < 8000 ? 30 : 15;
+    if (last === null || elapsed >= 1000 / fps - 1) {
+      last = now;
+      const steps = elapsed * 0.03;
+      mx += (tx - mx) * (1 - 0.924 ** steps);
+      my += (ty - my) * (1 - 0.924 ** steps);
+      yaw += (dx - yaw) * (1 - 0.82 ** steps);
+      pitch += (dy - pitch) * (1 - 0.82 ** steps);
+      if (!drag) {
+        dx *= 0.925 ** steps;
+        dy *= 0.925 ** steps;
+      }
+      current += elapsed / 1000;
+      paint(current);
+    }
+    wake();
+  }
   display.onpointermove = (e) => {
-    const r = display.getBoundingClientRect();
+    if (!e.isPrimary || !width || !height) return;
     if (!reduced) {
+      const r = display.getBoundingClientRect();
       tx = cap((e.clientX - r.left) / width - 0.5, -0.5, 0.5);
       ty = cap((e.clientY - r.top) / height - 0.5, -0.5, 0.5);
     }
-    if (drag) {
-      dx = (e.clientX - drag.x) * 0.013;
-      dy = (e.clientY - drag.y) * 0.009;
+    if (drag?.id === e.pointerId) {
+      lastInput = performance.now();
+      dx = drag.dx + (e.clientX - drag.x) * 0.013;
+      dy = drag.dy + (e.clientY - drag.y) * 0.009;
+      wake();
     }
   };
   display.onpointerleave = () => {
     tx = ty = 0;
   };
   display.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
     display.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY };
-    if (!frame) frame = requestAnimationFrame(step);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx, dy };
+    lastInput = performance.now();
   };
-  display.onpointerup = display.onpointercancel = () => {
-    drag = null;
-    tx = ty = 0;
-  };
+  display.onpointerup =
+    display.onpointercancel =
+    display.onlostpointercapture =
+      (e) => {
+        if (drag?.id !== e.pointerId) return;
+        drag = null;
+        tx = ty = 0;
+      };
   display.onkeydown = (e) => {
     if (e.key.startsWith("Arrow")) {
       e.preventDefault();
-      dx += e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      dy += e.key === "ArrowDown" ? 0.8 : e.key === "ArrowUp" ? -0.8 : 0;
-      if (!frame) frame = requestAnimationFrame(step);
+      lastInput = performance.now();
+      const amount = reduced ? 0.4 : 1;
+      dx += e.key === "ArrowRight" ? amount : e.key === "ArrowLeft" ? -amount : 0;
+      dy += e.key === "ArrowDown" ? amount * 0.8 : e.key === "ArrowUp" ? -amount * 0.8 : 0;
+      wake();
     }
   };
-  size();
-  if (!reduced) frame = requestAnimationFrame(step);
+  document.addEventListener("visibilitychange", sync);
+  motion.addEventListener("change", onMotionChange);
+  sync();
   return {
     suspend() {
       suspended = true;
+      sync();
     },
     dismiss() {
       suspended = false;
-      start = performance.now() - current * 1000;
+      sync();
     },
     destroy() {
+      stopped = true;
+      sync();
       observer.disconnect();
-      cancelAnimationFrame(frame);
-      solid.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+      inView.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      motion.removeEventListener("change", onMotionChange);
+      solid.removeEventListener("webglcontextlost", fallback);
+      solid.removeEventListener("webglcontextrestored", restore);
+      renderer?.dispose();
     },
   };
 }

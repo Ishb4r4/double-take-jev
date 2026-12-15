@@ -1,0 +1,628 @@
+/* A second line of play choices, distinct from the two Jev actions. */
+.intro .side-games {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  margin-top: clamp(12px, 2.4vh, 26px);
+  font-size: clamp(14px, 1.14vw, 20px);
+}
+.side-games button {
+  color: #efe6f1;
+  min-height: 41px;
+  gap: 0.55em;
+}
+.side-games button:hover {
+  color: var(--pink);
+}
+.side-games svg {
+  color: var(--pink);
+}
+.side-games [data-do="duel"] svg {
+  color: var(--lime);
+}
+.side-games button + button:before {
+  content: "";
+  height: 1em;
+  border-left: 1px solid #ffffff30;
+  margin-right: 1.05rem;
+}
+.intro p {
+  margin-block: clamp(17px, 2.9vh, 34px) clamp(19px, 3.5vh, 44px);
+  max-width: 23em;
+}
+.vs-wait {
+  display: grid;
+  place-content: center;
+  gap: 24px;
+}
+.vs {
+  width: min(100%, 1570px);
+  align-self: center;
+  margin: auto;
+  padding: 20px calc(var(--gutter) + 1vw);
+  display: grid;
+  align-items: center;
+  grid-template-columns: 46% 50%;
+  column-gap: 4%;
+  row-gap: 8px;
+}
+.vs .eyebrow {
+  margin-bottom: clamp(14px, 2.4vh, 35px);
+}
+.vs h2 {
+  font-size: clamp(50px, min(6.5vw, 11vh), 112px);
+  line-height: 0.97;
+  outline: none;
+}
+.vs-ref {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin: clamp(20px, 4vh, 50px) 0;
+}
+.vs-ref img {
+  width: clamp(84px, 8vw, 128px);
+  border-radius: 22%;
+  border: 1px solid #ff4c9a66;
+  background: black;
+  box-shadow: 0 8px 42px #ff4c9a10;
+}
+.vs-ref p,
+.vs-text {
+  color: var(--soft);
+  font-size: clamp(17px, 1.35vw, 23px);
+  line-height: 1.4;
+  max-width: 16em;
+}
+.vs-progress,
+.vs-nav,
+.vs-options,
+.vs-feedback,
+.vs-meter,
+.vs-lab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vs-progress b,
+.vs-lab button,
+.vs-line b {
+  display: grid;
+  place-items: center;
+  font: 500 19px var(--mono);
+  background: #fff1;
+  color: var(--ink);
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 14px;
+}
+.vs-progress b.here {
+  box-shadow: inset 0 0 0 1px var(--pink);
+  color: var(--pink);
+  background: #ff4c9a14;
+}
+.vs-caption,
+.vs-machine p {
+  font-size: clamp(13px, 1vw, 17px);
+  line-height: 1.38;
+  color: #b8afc3;
+  margin-top: 14px;
+}
+.vs-nav {
+  gap: 28px;
+  grid-column: 1;
+  grid-row: 2;
+}
+.vs-back {
+  min-height: 38px;
+  color: #cac1cd;
+  font-size: 14px;
+}
+.vs-back:hover {
+  color: white;
+}
+.vs-play,
+.vs-machine {
+  grid-column: 2;
+  grid-row: 1/3;
+  display: grid;
+  justify-self: center;
+  gap: 10px;
+  width: min(100%, max(360px, 78svh), 680px);
+}
+.vs-row {
+  display: flex;
+  width: 100%;
+  gap: 0;
+  border-radius: 22px;
+  background: #030204;
+  border: 1px solid #ffffff2d;
+  overflow: hidden;
+}
+.vs-row img {
+  width: 76%;
+  aspect-ratio: 3;
+  display: block;
+}
+.vs-row b,
+.vs-row svg {
+  width: 12%;
+  font: 500 clamp(17px, 1.65vw, 28px) var(--mono);
+}
+.vs-row svg {
+  width: 5%;
+  height: auto;
+  margin-inline: 3.5%;
+  color: #aaa0ae;
+}
+.vs-row b {
+  color: #f7e3f1;
+}
+@media (hover: hover) {
+  .vs-row:hover,
+  .vs-cell:hover,
+  .vs-lab button:hover {
+    border-color: var(--pink);
+    box-shadow: inset 0 0 38px #ff4c9a29;
+  }
+}
+.vs-atlas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  aspect-ratio: 1;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 68svh);
+  margin: auto;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.vs-atlas img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  z-index: -1;
+}
+.vs-cell {
+  border: 1px solid #ffffff21;
+  align-items: start;
+  justify-content: start;
+  outline-offset: -4px;
+}
+.vs-cell span {
+  margin: 5px;
+  font: 500 12px var(--mono);
+  color: #ddcfdf;
+}
+.vs-row:active,
+.vs-cell:active {
+  border-color: var(--lime);
+}
+.vs-end .vs-text {
+  margin-top: 16px;
+  max-width: 24em;
+}
+.vs-end h2 {
+  font-size: clamp(41px, min(5.8vw, 10vh), 92px);
+}
+.vs-score {
+  display: grid;
+  gap: 6px;
+  margin-top: 22px;
+  width: min(100%, 370px);
+}
+.vs-line {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(5, 1fr) 1.3fr;
+  align-items: center;
+  gap: 5px;
+  font: 500 15px var(--mono);
+}
+.vs-line b {
+  width: 100%;
+  font-size: 16px;
+  border-radius: 9px;
+}
+.vs-line b.yes {
+  color: var(--lime);
+  background: #d6ff7c12;
+}
+.vs-line b.no,
+.vs-lab button.alter {
+  color: #ff81b9;
+  background: #ff408d24;
+}
+.vs-line strong {
+  text-align: right;
+}
+.vs-options {
+  margin-top: clamp(18px, 3vh, 34px);
+}
+.vs-options button {
+  min-height: 48px;
+  padding-inline: 1.1em;
+}
+.vs-machine {
+  padding: clamp(14px, 2vw, 32px);
+  border-radius: 28px;
+  background: linear-gradient(140deg, #201723, #0f0e16);
+  border: 1px solid #ffffff24;
+  gap: 14px;
+}
+.vs-machine canvas {
+  width: 100%;
+  border-radius: 14px;
+  display: block;
+}
+.vs-meter,
+.vs-feedback {
+  justify-content: space-between;
+  font: 500 clamp(12px, 1.05vw, 17px) var(--mono);
+}
+.vs-meter span {
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #dad0dc;
+}
+.vs-feedback b {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  color: var(--lime);
+}
+.vs-reject .vs-feedback b {
+  color: #ff75ab;
+}
+.vs-lab {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.vs-lab button {
+  width: 100%;
+  aspect-ratio: auto;
+  height: 46px;
+  border: 1px solid #fff2;
+}
+.vs-machine p {
+  margin: 0;
+}
+.offline-get {
+  white-space: normal;
+  line-height: 1.3;
+}
+@media (max-width: 1050px) {
+  .vs-options button {
+    font-size: 14px;
+    padding: 0 0.96em;
+  }
+  .vs-line {
+    font-size: 13px;
+  }
+  .intro .actions button {
+    padding: 0 1.2em;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 10/12) {
+  .intro .side-games {
+    margin-top: 7px;
+    gap: 18px;
+  }
+  .intro .actions button {
+    padding-inline: 1em;
+  }
+  .intro p {
+    margin-block: 13px 18px;
+    line-height: 1.35;
+  }
+  .cover {
+    grid-template-rows: minmax(168px, 1fr) auto;
+  }
+  .art {
+    min-height: 0;
+  }
+  .vs {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 580px);
+    gap: 12px;
+    text-align: center;
+    padding: 6px var(--gutter);
+  }
+  .vs .eyebrow {
+    justify-content: center;
+    font-size: 11px;
+    margin: 0 0 7px;
+  }
+  .vs h2,
+  .vs-end h2 {
+    font-size: clamp(34px, 9vw, 55px);
+  }
+  .vs-copy {
+    width: 100%;
+    display: grid;
+    justify-items: center;
+  }
+  .vs-ref {
+    margin: 12px 0;
+    gap: 14px;
+    text-align: left;
+  }
+  .vs-ref img {
+    width: clamp(55px, 8svh, 78px);
+  }
+  .vs-ref p,
+  .vs-text {
+    font-size: 15px;
+    line-height: 1.3;
+    max-width: 17em;
+  }
+  .vs-progress b {
+    width: 33px;
+    font-size: 15px;
+    border-radius: 9px;
+  }
+  .vs-caption {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  .vs-play {
+    width: min(100%, 55svh);
+    gap: 7px;
+  }
+  .vs-row {
+    border-radius: 14px;
+  }
+  .vs-atlas {
+    width: min(100%, 43svh);
+  }
+  .vs-nav {
+    justify-content: center;
+  }
+  .vs-machine {
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 19px;
+    width: min(100%, 400px);
+  }
+  .vs-options {
+    margin-top: 13px;
+  }
+  .vs-options button {
+    min-height: 43px;
+  }
+  .vs-machine canvas {
+    max-width: 310px;
+    margin: auto;
+  }
+  .vs-machine p {
+    font-size: 12px;
+  }
+  .vs-meter .vs-back {
+    min-height: 30px;
+  }
+  .vs-lab button {
+    height: 39px;
+    border-radius: 10px;
+  }
+  .vs-score {
+    margin-top: 12px;
+    max-width: 300px;
+  }
+  .vs-end .vs-text {
+    margin-top: 9px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 710px) and (max-width: 440px) {
+  .intro .eyebrow {
+    margin-bottom: 7px;
+  }
+  .intro .side-games {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  .intro p {
+    margin-block: 10px 13px;
+    font-size: 14px;
+  }
+  .intro .actions button {
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .vs {
+    gap: 7px;
+  }
+  .vs .eyebrow,
+  .vs-caption {
+    font-size: 10px;
+  }
+  .vs-ref p {
+    font-size: 13px;
+  }
+  .vs-ref {
+    margin-block: 7px;
+  }
+  .vs-play {
+    width: min(100%, 51svh);
+  }
+  .vs-atlas {
+    width: min(100%, 40svh);
+  }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 14/10) {
+  .cover {
+    grid-template-rows: auto;
+  }
+  .intro .side-games {
+    margin-top: 0;
+    font-size: 13px;
+  }
+  .intro .side-games button {
+    min-height: 32px;
+  }
+  .intro .actions button {
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .intro p {
+    margin-block: 8px;
+  }
+  .vs {
+    display: grid;
+    grid-template-columns: 47% 50%;
+    gap: 4px 3%;
+    width: 100%;
+    padding: 0 4vw;
+    text-align: left;
+  }
+  .vs-copy {
+    display: block;
+  }
+  .vs .eyebrow {
+    margin: 0 0 7px;
+    justify-content: start;
+    font-size: 10px;
+  }
+  .vs h2 {
+    font-size: min(5.7vw, 10vh);
+  }
+  .vs-ref {
+    margin: 8px 0;
+    gap: 10px;
+  }
+  .vs-ref p,
+  .vs-text,
+  .vs-end .vs-text {
+    font-size: 13px;
+    max-width: 19em;
+  }
+  .vs-ref img {
+    width: 50px;
+  }
+  .vs-caption {
+    font-size: 11px;
+    margin-top: 6px;
+  }
+  .vs-play {
+    width: min(100%, 83svh);
+  }
+  .vs-progress b {
+    width: 30px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .vs-atlas {
+    width: min(100%, 68svh);
+  }
+  .vs-nav {
+    justify-content: start;
+  }
+  .vs-options {
+    margin-top: 10px;
+  }
+  .vs-options button {
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .vs-machine {
+    gap: 5px;
+    padding: 5px 12px;
+  }
+  .vs-machine canvas {
+    width: auto;
+    max-width: 100%;
+    height: min(24vh, 12vw);
+    margin: auto;
+  }
+  .vs-machine p {
+    font-size: 11px;
+  }
+  .vs-machine .vs-back {
+    min-height: 28px;
+  }
+  .vs-lab button {
+    height: 32px;
+    border-radius: 8px;
+  }
+  .vs-score {
+    margin-top: 8px;
+    max-width: 250px;
+  }
+}
+.vs h2,
+.dt-duel h2,
+.game h2 {
+  letter-spacing: -0.045em;
+  word-spacing: 0.04em;
+}
+.vs-row,
+.vs-cell,
+.vs-lab button,
+.dt-board button {
+  touch-action: manipulation;
+}
+.vs-wait {
+  text-align: center;
+  padding: 18px;
+}
+.vs-wait h2 {
+  font-size: clamp(26px, 5vw, 55px);
+}
+.vs-wait .actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vs-wait .actions button {
+  font-size: 14px;
+  padding-inline: 16px;
+}
+.vs .vs-machine {
+  position: relative;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs-machine:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 30%, #ff8bb116 48%, transparent 66%);
+    animation: scan-winner 1s ease-out both;
+  }
+  .vs-line b {
+    animation: vs-chip 0.28s ease-out both;
+  }
+  .vs-line b:nth-child(3) {
+    animation-delay: 0.08s;
+  }
+  .vs-line b:nth-child(4) {
+    animation-delay: 0.16s;
+  }
+  .vs-line b:nth-child(5) {
+    animation-delay: 0.24s;
+  }
+  .vs-line b:nth-child(6) {
+    animation-delay: 0.32s;
+  }
+  .vs-progress b.here {
+    animation: vs-chip 0.18s ease-out;
+  }
+}
+@keyframes scan-winner {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes vs-chip {
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

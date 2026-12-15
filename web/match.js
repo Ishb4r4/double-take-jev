@@ -1,0 +1,255 @@
+import { decode, labels } from "../src/code.mjs";
+import { archiveFor, loadError } from "./archive.js";
+
+// A blind human run on the same strips. No prior answer or coordinate is shown.
+export function match(main, s, saved) {
+  const { tr, report, btn, icon, audio, live, packet } = s;
+  const { result, reading, deck } = report;
+  const opponent = live ? "Jev" : tr("Leitor", "Reader");
+  const you = tr("Você", "You");
+  let data,
+    dead = false,
+    lock = 0;
+  let rows = saved?.rows?.slice() || [],
+    cell = saved?.cell ?? -1,
+    lab = saved?.lab?.slice() ?? null;
+  const home = () => btn("home", icon("back") + tr("Início", "Home"), "vs-back");
+  const shot = (path, alt = "") => `<img src="${data.url(path)}" alt="${alt}" draggable="false">`;
+  const target = () => shot(data.plan.state.target, tr("Logo da TypeSafe", "TypeSafe symbol"));
+  const code = (a) => a.map((v) => labels[v]).join("");
+
+  const pitch = () =>
+    live ? tr("Você × Jev", "You × Jev") : tr("Você × leitor local", "You × local reader");
+  function render() {
+    if (dead || !data) return;
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+    const step = rows.length;
+    const grid = step === 4;
+    const k = step + 1;
+    const title = grid
+      ? tr("Marque o <em>logo.</em>", "Pin the <em>logo.</em>")
+      : tr("Qual é a <em>linha?</em>", "Which <em>row?</em>");
+    const tip = grid
+      ? tr(
+          "Última checagem. Toque no símbolo exato. A posição confirma ou veta o código.",
+          "Final check. Tap the exact symbol. Its position confirms or vetoes your code.",
+        )
+      : tr(
+          "Ache o símbolo ao lado e toque na linha dele. Procure o cubo no centro.",
+          "Tap the row with this symbol. Look for the little cube in the middle.",
+        );
+    const strip = (v, i) =>
+      btn(
+        "vs-row" + i,
+        `<b>${v}</b>` + shot(data.plan.questions["row" + k].criteria[v]) + icon("next"),
+        "vs-row",
+        tr("Linha ", "Row ") + v,
+      );
+    const atlas = () =>
+      `<div class="vs-atlas">${shot(data.plan.state.atlas)}${deck.atlas.map((_, i) => btn("cell" + i, `<span>${i + 1}</span>`, "vs-cell", tr("Posição ", "Position ") + (i + 1))).join("")}</div>`;
+    if (cell >= 0) {
+      results();
+      return;
+    }
+    main.innerHTML = `<section class="vs">
+   <div class="vs-copy">
+    <div class="eyebrow"><i class="pulse"></i>${pitch()} <b>/</b> 0${k} &nbsp;·&nbsp; 05</div>
+    <h2 tabindex="-1">${title}</h2>
+    <div class="vs-ref">${target()}<p>${tip}</p></div>
+    <div class="vs-progress" aria-label="${tr("Respostas", "Answers")}">${[0, 1, 2, 3, 4].map((i) => `<b class="${i === step ? "here" : ""}">${i === 4 ? icon("scan") : (labels[rows[i]] ?? "·")}</b>`).join("")}</div>
+    <div class="vs-caption">${live ? tr("Imagens originais da requisição ao Jev.", "Original images from the Jev request.") : tr("Imagens da execução local.", "Images from the local run.")}</div>
+   </div>
+   <div class="vs-play">${grid ? atlas() : labels.map(strip).join("")}</div>
+   <div class="vs-nav">${home()}${step ? btn("vs-undo", icon("redo") + tr("Desfazer", "Undo"), "vs-back") : ""}</div></section>`;
+    main.querySelector("h2").focus({ preventScroll: true });
+  }
+  function results() {
+    const truth = result.word;
+    const score = (a) => a.filter((v, i) => v === truth[i]).length;
+    const hit = deck.atlas[cell] === result.id;
+    const exact = score(rows) === 4 && hit;
+    const solved = score(rows) >= 3 && hit;
+    const title = exact
+      ? tr("Na <em>mosca.</em>", "<em>Spot on.</em>")
+      : solved
+        ? tr("Erro <em>corrigido.</em>", "Error <em>fixed.</em>")
+        : tr("Sinal <em>vetado.</em>", "Match <em>vetoed.</em>");
+    const desc = exact
+      ? tr("Quatro linhas e a posição exata na grade.", "All four rows and the exact tile.")
+      : !hit
+        ? tr(
+            "A posição que você marcou não bate com o recorte original.",
+            "Your tile doesn’t match the original crop.",
+          )
+        : solved
+          ? tr(
+              "A posição confirmou o logo mesmo com um erro na rodada ",
+              "The tile confirmed the logo despite a miss in round ",
+            ) +
+            (decode(deck.rounds, rows).corrected + 1) +
+            "."
+          : tr(
+              "A posição está certa, mas duas ou mais linhas erradas apontam para outro símbolo.",
+              "Right tile, but two or more misses point to another symbol.",
+            );
+    const line = (label, a, pos) =>
+      `<div class="vs-line"><span>${label}</span>${a.map((v, k) => `<b class="${v === truth[k] ? "yes" : "no"}">${labels[v]}</b>`).join("")}<b class="${pos === result.id ? "yes" : "no"}">${icon(pos === result.id ? "check" : "close")}</b><strong>${score(a) + Number(pos === result.id)}/5</strong></div>`;
+    const actions = `<div class="vs-options">${btn("duel", icon("scan") + tr("Caso do dia", "Daily case"), "primary")}${btn("vs-again", icon("redo") + tr("Repetir", "Retry"), "outline")}</div>`;
+    main.innerHTML = `<section class="vs vs-end"><div class="vs-copy">
+   <div class="eyebrow"><i class="pulse"></i>${pitch()} <b>/</b> ${tr("Resultado", "Result")}</div>
+   <h2 tabindex="-1">${title}</h2><p class="vs-text">${desc}</p>
+   <div class="vs-score">${line(you, rows, deck.atlas[cell])}${line(opponent, reading.rows, reading.spatial)}</div>
+   <div class="vs-caption">${tr("4 linhas + posição · comparação com o registro salvo", "4 rows + tile · compared with the saved run")}</div>
+   ${actions}</div>
+   <div class="vs-machine">
+    <div class="vs-meter"><span>${tr("Simule o código", "Test the code")}</span>${btn("vs-reset", icon("redo") + tr("Restaurar", "Reset"), "vs-back")}</div>
+    <canvas width="860" height="420" aria-hidden="true"></canvas>
+    <div class="vs-feedback" role="status"></div>
+    <div class="vs-lab"></div>
+    <p>${tr("Esta é uma cópia do código correto. Troque uma letra, depois duas. O recorte muda?", "Start with a copy of the correct code. Flip one letter, then two. Does the crop move?")}</p>
+   </div>
+   <div class="vs-nav">${home()}${btn("proof", icon("eye") + tr("Ver prova", "View proof"), "vs-back")}</div>
+   </section>`;
+    simulate();
+    main.querySelector("h2").focus({ preventScroll: true });
+  }
+  function simulate() {
+    lab ??= result.word.slice();
+    const decoded = decode(deck.rounds, lab);
+    const pos = report.candidates[decoded.id],
+      ok = decoded.id === result.id;
+    const box = main.querySelector(".vs-machine");
+    box.classList.toggle("vs-reject", !ok);
+    const coords = "X " + pos.x + " · Y " + pos.y;
+    box.querySelector(".vs-feedback").setAttribute("aria-label", coords);
+    box.querySelector(".vs-lab").innerHTML = lab
+      .map((v, i) =>
+        btn(
+          "bit" + i,
+          labels[v],
+          v === result.word[i] ? "" : "alter",
+          tr("Trocar letra ", "Change letter ") + (i + 1) + " · " + labels[v],
+        ),
+      )
+      .join("");
+    const verdict = ok
+      ? decoded.corrected === null
+        ? tr("Confirmado", "Confirmed")
+        : tr("Corrigido", "Repaired")
+      : tr("Vetado", "Vetoed");
+    box.querySelector(".vs-feedback").innerHTML =
+      `<b>${icon(ok ? "check" : "close")}${verdict}</b><span>${code(lab)} → ${code(decoded.word)}</span>`;
+    const c = box.querySelector("canvas").getContext("2d");
+    c.fillStyle = "#08060b";
+    c.fillRect(0, 0, 860, 420);
+    const scale = Math.min(548 / s.photo.width, 372 / s.photo.height);
+    const W = s.photo.width * scale,
+      H = s.photo.height * scale,
+      Y = (420 - H) / 2;
+    c.imageSmoothingEnabled = true;
+    c.drawImage(s.photo, 16, Y, W, H);
+    const u = 16 + (pos.x + pos.w / 2) * scale,
+      v = Y + (pos.y + pos.h / 2) * scale;
+    c.strokeStyle = c.fillStyle = ok ? "#dcff81" : "#ff75ab";
+    c.lineWidth = 3;
+    c.strokeRect(u - 18, v - 18, 36, 36);
+    c.beginPath();
+    c.moveTo(u + 18, v);
+    c.lineTo(584, v);
+    c.lineTo(604, 210);
+    c.stroke();
+    c.fillStyle = "#000";
+    c.fillRect(604, 86, 244, 244);
+    c.strokeRect(604, 86, 244, 244);
+    c.imageSmoothingEnabled = false;
+    const z = 202 / Math.max(pos.w, pos.h);
+    c.drawImage(
+      s.photo,
+      pos.x,
+      pos.y,
+      pos.w,
+      pos.h,
+      726 - (pos.w * z) / 2,
+      208 - (pos.h * z) / 2,
+      pos.w * z,
+      pos.h * z,
+    );
+    c.fillStyle = "#eee";
+    c.font = "32px Plex,monospace";
+    c.textAlign = "center";
+    c.fillText("X " + pos.x + "   Y " + pos.y, 726, 376, 241);
+  }
+  function action(id, fromKey = false) {
+    if (!data || dead) return;
+    if (id === "vs-again") {
+      rows = [];
+      cell = -1;
+      lab = null;
+      lock = 0;
+      render();
+      return;
+    }
+    if (id === "vs-undo" && rows.length && cell < 0) {
+      rows.pop();
+      lock = 0;
+      render();
+      return;
+    }
+    if (cell >= 0) {
+      if (id === "vs-reset") {
+        lab = null;
+        simulate();
+      }
+      if (/^bit[0-3]$/.test(id)) {
+        const i = Number(id.at(-1));
+        lab[i] = (lab[i] + 1) % 3;
+        simulate();
+        main.querySelector('[data-do="' + id + '"]').focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (!fromKey && performance.now() < lock) return;
+    if (/^vs-row[012]$/.test(id) && rows.length < 4) {
+      audio.play(rows.length);
+      rows.push(Number(id.at(-1)));
+    } else if (/^cell[0-8]$/.test(id) && rows.length === 4) {
+      cell = Number(id.at(-1));
+      audio.play(
+        deck.atlas[cell] === result.id && decode(deck.rounds, rows).id === result.id ? "hit" : "sweep",
+      );
+    } else return;
+    lock = performance.now() + 175;
+    render();
+  }
+  async function init() {
+    main.innerHTML = `<section class="vs-wait"><p role="status">${tr("Conferindo as 14 imagens…", "Checking the 14 images…")}</p>${home()}</section>`;
+    try {
+      data = await archiveFor(packet);
+      if (dead) return;
+      render();
+    } catch {
+      if (!dead) {
+        data = null;
+        main.innerHTML = '<section class="vs-wait"></section>';
+        loadError(main.firstChild, s, init);
+      }
+    }
+  }
+  init();
+  return {
+    action,
+    destroy() {
+      dead = true;
+    },
+    snapshot: () => ({ cell, rows, lab }),
+    key(e) {
+      const k = labels.indexOf(e.key.toUpperCase());
+      if (rows.length < 4 && k !== -1) action("vs-row" + k, true);
+      if (rows.length === 4 && /^[1-9]$/.test(e.key)) action("cell" + (Number(e.key) - 1), true);
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        action("vs-undo");
+      }
+    },
+  };
+}

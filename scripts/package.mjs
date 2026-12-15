@@ -2,6 +2,7 @@ import { zipSync } from "fflate";
 import { readFile, writeFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { digest } from "../src/vision.mjs";
+import { hostedFiles } from "./hosted.mjs";
 import { labels } from "../src/code.mjs";
 
 export function draft(report) {
@@ -31,7 +32,7 @@ export async function bundleEntry(dir, report, source) {
     "hunt.mjs",
     ".gitignore",
     "assets/solid.webp",
-    "index.html",
+
     "ref.png",
   ]) {
     files[path] = await readFile(path);
@@ -47,6 +48,7 @@ export async function bundleEntry(dir, report, source) {
   for (const name of ["receipt.json", "evidence.json", "request.json", "entry.png", "Double-Take.html"]) {
     files["example/" + name] = await readFile(join(dir, name));
   }
+  Object.assign(files, hostedFiles(files["example/Double-Take.html"].toString(), report));
   for (const [id, hash] of Object.entries(report.assets)) {
     const plate = await readFile(join(dir, "plates", id + ".png"));
     if (digest(plate) !== hash) throw Error("Cannot package mismatched plate " + id);
@@ -58,6 +60,6 @@ export async function bundleEntry(dir, report, source) {
     console.log("Draft for X saved in reply.txt");
   }
   const path = join(dir, report.mode === "jev" ? "Double-Take-Jev.zip" : "Double-Take.zip");
-  await writeFile(path, zipSync(files, { level: 6 }));
+  await writeFile(path, zipSync(files, { level: 6, mtime: new Date(2000, 0, 1) }));
   console.log("Shareable source and evidence:", path);
 }

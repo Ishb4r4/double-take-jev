@@ -1,0 +1,81 @@
+.dialog-content.video {
+  overscroll-behavior: contain;
+}
+.video .decoder input {
+  min-width: 0;
+}
+.video .decoder input[aria-invalid="true"] {
+  letter-spacing: normal;
+  font-size: 18px;
+  padding: 0 0.5em;
+  min-height: 64px;
+  border-color: #ff8fb5;
+}
+.video #word-error:not(:empty) {
+  color: #ffb6ce;
+  font-size: 15px;
+  margin-top: 10px;
+}
+.video .manual-copy {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.video .manual-copy textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 9px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: #fff1;
+}
+.video .links button {
+  min-height: 42px;
+}
+.video button:disabled:not(.key) {
+  opacity: 0.55;
+}
+@media (max-width: 450px) {
+  .video .modal-body {
+    padding: 22px 16px 15px;
+  }
+  .video .decoder {
+    margin-top: 12px;
+    gap: 10px;
+  }
+  .video .decoder input {
+    font-size: 26px;
+    letter-spacing: 0.33em;
+  }
+  .video .decoder input[aria-invalid="true"] {
+    min-height: 56px;
+  }
+  .video .links {
+    gap: 4px;
+  }
+  .video .response .links button {
+    font-size: 14px;
+    white-space: normal;
+    flex: 1;
+  }
+  .video .reply {
+    gap: 9px;
+    padding: 0;
+  }
+  .video .reply h3 {
+    font-size: 20px;
+  }
+  .video .layouts {
+    gap: 10px;
+  }
+  .video details {
+    margin-top: 12px;
+  }
+  .video .inspect {
+    white-space: normal;
+  }
+}

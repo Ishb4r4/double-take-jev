@@ -14,15 +14,18 @@
     "start": "node --env-file-if-exists=.env hunt.mjs",
     "verify": "node hunt.mjs --verify",
     "test": "node --test test/*.test.mjs",
-    "build": "node hunt.mjs --local --seed 901 --out example",
+    "build": "node scripts/release.mjs",
     "preview": "node scripts/serve.mjs",
     "movie": "node studio/render.mjs",
     "test:ui": "node scripts/ui.mjs",
     "bench": "node scripts/bench.mjs",
-    "format": "prettier --write --print-width 110 hunt.mjs \"src/*\" \"test/*\" \"web/*\" \"studio/*\" \"scripts/*\""
+    "format": "prettier --write --print-width 110 hunt.mjs \"src/*\" \"test/*\" \"web/*\" \"studio/*\" \"scripts/*\"",
+    "gauntlet": "node scripts/gauntlet.mjs",
+    "test:plus": "node scripts/plus.mjs",
+    "check": "npm run build && npm test && npm run gauntlet && npm run test:ui && npm run test:plus"
   },
   "name": "double-take",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12"

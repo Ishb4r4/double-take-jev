@@ -83,8 +83,14 @@ void main(){
 
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export function gem(canvas, model, keep = false) {
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, preserveDrawingBuffer: keep });
+  const gl = canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: keep,
+    powerPreference: "low-power",
+  });
   if (!gl) return null;
+
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertex],
@@ -95,11 +101,14 @@ export function gem(canvas, model, keep = false) {
     gl.compileShader(shader);
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program, shader);
+    gl.deleteShader(shader);
   }
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const vertices = gl.createBuffer(),
+    elements = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
   gl.bufferData(gl.ARRAY_BUFFER, bytes(model.data), gl.STATIC_DRAW);
   for (const [name, offset] of [
     ["p", 0],
@@ -110,7 +119,7 @@ export function gem(canvas, model, keep = false) {
     gl.enableVertexAttribArray(index);
   }
   const indices = bytes(model.indices);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   const spin = gl.getUniformLocation(program, "spin"),
     time = gl.getUniformLocation(program, "time");
@@ -123,5 +132,12 @@ export function gem(canvas, model, keep = false) {
     gl.uniform1f(time, t);
     gl.drawElements(gl.TRIANGLES, indices.length / 2, gl.UNSIGNED_SHORT, 0);
   }
+  draw.dispose = () => {
+    gl.deleteBuffer(vertices);
+    gl.deleteBuffer(elements);
+    gl.useProgram(null);
+    gl.deleteProgram(program);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  };
   return draw;
 }

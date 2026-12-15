@@ -40,7 +40,8 @@ export function modalBody(root, type, s) {
         <li><b>${tr("A segunda leitura", "The second look")}</b><p>${tr("Com o Jev, uma requisição reúne quatro escolhas de linha, uma caixa de localização e uma pergunta de presença. Para aceitar o resultado, o código também compara o recorte com a referência oficial.", "One Jev request combines four row choices, one bounding box and a presence check. Before accepting the result, the code also compares the crop against the official mark.")}</p></li>
       </ol>
       <div class="note">${live ? tr("Este arquivo reproduz uma resposta salva do Jev.", "This file replays a saved Jev response.") : tr("Este arquivo mostra uma execução local, sem chamadas ao Jev. O jogo também funciona sem internet.", "This file shows a local run with zero Jev calls. The game works offline too.")}</div>
-      <div class="links">${btn("proof", tr("Testar uma troca", "Try changing a row") + icon("next"))}${link(challenge, tr("Desafio no X", "Challenge on X"), icon)}</div>`;
+      <div class="links">${btn("proof", tr("Testar uma troca", "Try changing a row") + icon("next"))}${link(challenge, tr("Desafio no X", "Challenge on X"), icon)}
+      ${!s.packet.archive ? '<a class="offline-get" href="example/Double-Take.html" download="Double-Take.html">' + icon("save") + tr("Baixar jogo offline", "Download offline game") + "</a>" : ""}</div>`;
     return;
   }
   const f = (x) => x.toFixed(3).replace(".", tr(",", "."));

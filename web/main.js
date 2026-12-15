@@ -1,5 +1,8 @@
+import { ticket, parseTicket, sharePuzzle } from "./invite.js";
 import { icon, btn, soundEngine, escape, download } from "./ui.js";
 import { cover } from "./cover.js";
+import { match } from "./match.js";
+import { duel } from "./duel.js";
 import { game } from "./game.js";
 import { showcase } from "./showcase.js";
 import { modalBody } from "./proof.js";
@@ -12,19 +15,34 @@ const { report } = packet,
 const photo = new Image();
 photo.src = packet.puzzle;
 const q = new URLSearchParams(location.search);
-let lang = q.get("lang") === "en" ? "en" : "pt";
+let lang = ["pt", "en"].includes(q.get("lang"))
+  ? q.get("lang")
+  : /^pt/i.test(navigator.language)
+    ? "pt"
+    : "en";
 const tr = (pt, en) => (lang === "en" ? en : pt);
 const count = () => report.count.toLocaleString(tr("pt-BR", "en-US"));
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const reduced = motion.matches;
 const audio = soundEngine();
+let invitation = null;
 const state = {
+  canLink:
+    location.protocol === "https:" &&
+    location.hostname === "ishb4r4.github.io" &&
+    location.pathname.startsWith("/double-take-jev/"),
+  invite(seed, answers) {
+    navigate("duel", { invite: { seed, answers } });
+  },
   packet,
   report,
   live,
   photo,
   tr,
   count,
-  reduced,
+  get reduced() {
+    return motion.matches;
+  },
   audio,
   icon,
   btn,
@@ -65,7 +83,7 @@ function frame() {
     <footer>
     ${btn("proof", '<i class="led"></i>' + (live ? tr("Replay Jev", "Jev replay") : tr("Visão local", "Local vision")) + icon("more"), "status")}
     <div class="line"></div>
-    ${btn("video", icon("code") + tr("Código do vídeo", "Video code"), "video-code")}
+    ${btn("video", icon("code") + tr("Código do X", "X code"), "video-code")}
     ${btn("original", icon("image") + "<span>" + tr("Imagem original", "Original image") + "</span>", "source", tr("Imagem original", "Original image"))}
     </footer>
     <dialog aria-labelledby="dialog-title"></dialog>`;
@@ -87,10 +105,14 @@ function home() {
     <div class="intro">
       <div class="eyebrow"><i class="pulse"></i>${tr("Desafio Jev", "Jev challenge")}<b>/</b>TypeSafe AI</div>
       <h1>${tr("Um logo.", "One logo.")}<br><em>${count()} ${tr("pistas.", "clues.")}</em></h1>
-      <p>${tr("Quatro perguntas para achar o símbolo da TypeSafe. Uma das respostas pode estar errada.", "Four questions to find the TypeSafe symbol. One answer can be wrong.")}</p>
+      <p>${tr(live ? "Ache o logo nas quatro rodadas do Jev. Um erro ainda tem conserto." : "Ache o logo em quatro rodadas. Um erro pode ser corrigido.", live ? "Can you match Jev on the same four visual puzzles? One miss is recoverable." : "Find the logo in four rounds. One miss is recoverable.")}</p>
       <div class="actions">
-      ${btn("hunt", icon("play") + tr("Ver a busca", "Watch the hunt"), "primary")}
-      ${btn("game", icon("game") + tr("Jogar", "Play"), "outline")}
+      ${btn("match", icon("scan") + (live ? tr("Você × Jev", "You vs Jev") : tr("Ache o logo", "Find the logo")), "primary")}
+      ${btn("hunt", icon("play") + tr("Ver a busca", "Watch hunt"), "outline")}
+      </div>
+      <div class="side-games">
+      ${btn("game", icon("game") + tr("Minta pra mim", "Lie to me"))}
+      ${btn("duel", icon("eye") + tr("Caso do dia", "Daily case"))}
       </div>
     </div>
     <div class="art">
@@ -110,9 +132,17 @@ function navigate(next = "home", data) {
     document.body.classList.remove("open");
   }
   page = next;
+  if (next !== "duel" || !data) invitation = null;
+  if (data?.invite) invitation = data.invite;
+  const hash = next === "home" ? "" : "#" + (invitation ? ticket(invitation) : next);
+  if (location.hash !== hash) {
+    try {
+      history.replaceState(null, "", location.pathname + location.search + hash);
+    } catch {}
+  }
   app.dataset.page = next;
   frame();
-  active = next === "home" ? home() : next === "game" ? game(main, state, data) : showcase(main, state, data);
+  active = next === "home" ? home() : { game, duel, match, hunt: showcase }[next](main, state, data);
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }
@@ -129,15 +159,37 @@ app.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]");
   if (!b || b.disabled) return;
   const id = b.dataset.do;
+  if (invitation && (id === "friend-card" || id === "friend-link")) {
+    sharePuzzle(state, invitation, id === "friend-link");
+    return;
+  }
+  if (["daily", "memory", "rematch"].includes(id) && invitation) {
+    invitation = null;
+    try {
+      history.replaceState(null, "", "#duel");
+    } catch {}
+  }
   if (id === "sound") {
-    audio.toggle();
+    try {
+      audio.toggle();
+    } catch {
+      b.disabled = true;
+      b.title = tr("Áudio indisponível", "Audio unavailable");
+      return;
+    }
     b.outerHTML = soundButton();
     return;
   }
-  if (!id.startsWith("row")) audio.play(id === "game" || id === "hunt" ? "start" : "click");
-  if (id === "home" || id === "game" || id === "hunt") navigate(id);
+  if (!id.startsWith("row") && !id.startsWith("vs-row") && !id.startsWith("cell"))
+    audio.play(id === "game" || id === "hunt" ? "start" : "click");
+  if (["home", "game", "hunt", "match", "duel"].includes(id)) navigate(id);
   else if (id === "lang") {
     lang = tr("en", "pt");
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", lang);
+      history.replaceState(null, "", url.href);
+    } catch {}
     navigate(page, active?.snapshot?.());
   } else if (id === "close") dialog.close();
   else if (dialogs.includes(id)) modal(id);
@@ -155,10 +207,23 @@ window.addEventListener("keydown", (e) => {
 });
 function openRoute() {
   const route = location.hash.slice(1);
+  if (route.startsWith("lie-")) {
+    const invite = parseTicket(route);
+    if (invite) return navigate("duel", { invite });
+    navigate();
+    const error = document.createElement("p");
+    error.setAttribute("role", "alert");
+    error.textContent = tr(
+      "Convite incompleto. Peça outro link ao seu amigo.",
+      "Broken invite. Ask your friend for a fresh link.",
+    );
+    main.querySelector(".intro").append(error);
+    return;
+  }
   if (dialogs.includes(route)) {
     if (!main) navigate();
     modal(route);
-  } else navigate(route === "game" || route === "hunt" ? route : "home");
+  } else navigate(["game", "hunt", "duel", "match"].includes(route) ? route : "home");
 }
 photo
   .decode()
@@ -167,6 +232,12 @@ photo
     window.addEventListener("hashchange", openRoute);
   })
   .catch((error) => {
-    app.textContent = error.message;
+    app.innerHTML =
+      '<section class="vs-wait"><p>' +
+      tr("Falha ao abrir o jogo.", "The game could not load.") +
+      '</p><button class="primary">' +
+      tr("Recarregar", "Reload") +
+      "</button></section>";
+    app.querySelector("button").onclick = () => location.reload();
     console.error(error);
   });
