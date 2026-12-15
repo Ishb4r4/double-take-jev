@@ -1760,7 +1760,7 @@ dialog {
     padding-block: 33px 0;
   }
   .cover {
-    min-height: 475px;
+    min-height: min(475px, calc(100svh - var(--head) - var(--foot)));
   }
   .game {
     padding-block: 38px;

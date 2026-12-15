@@ -13,7 +13,7 @@ function link(url, label, icon) {
 const challenge = "https://x.com/prodnotgod/status/2132626327610278035";
 const imageURL = "https://pbs.twimg.com/media/HZicDELakAAsa1W.jpg?name=orig";
 
-export function modalBody(root, type, s) {
+export function modalBody(root, type, s, recent) {
   const { tr, report, icon, btn, live, escape, download } = s;
   const { input, location, check, result, reading, deck, evidence } = report;
   if (type === "inputs") return inputs(root, s);
@@ -29,6 +29,21 @@ export function modalBody(root, type, s) {
     manual(root, s);
     return;
   }
+  if (type === "notes") {
+    const word = reading.rows.map((i) => labels[i]).join(" · ");
+    root.innerHTML =
+      opener(tr("A música guarda o logo.", "The song holds a logo."), live ? "Jev · " + word : word) +
+      `
+    <p>${tr("Cada nota escolhe uma fileira. Ao fundo, 16 sinos guardam o embaralhamento. O leitor independente reconstrói tudo a partir do áudio e da imagem.", "Each note picks a row. Behind it, 16 chimes carry the shuffle. The blind receiver rebuilds the board from sound and pixels.")}</p>
+    <ol>
+      <li><b>${tr("Mude uma nota", "Change one note")}</b><p>${tr("Cada par de símbolos aparece junto só uma vez. Três respostas certas bastam. Com dois erros, outro símbolo vence e a posição salva denuncia a troca.", "Two symbols share a row only once. Three correct picks are enough. With two errors a different symbol wins, but the saved location catches it.")}</p></li>
+      <li><b>${tr("Guarde o som", "Keep the sound")}</b><p>${tr("Salve o WAV e mude o nome, se quiser. Zere as teclas. Em Ler clipe, escolha esse arquivo. O jogo reconhece as notas pelo som após dois sinos. Você também pode arrastar um clipe sobre o disco.", "Save the WAV and rename it if you like. Reset the keys, then use Open clip or drop it on the record. The game hears the notes after two little bells. All processing stays here.")}</p></li>
+      <li><b>${tr("Tente sem olhar", "Try it by ear")}</b><p>${tr("Gire o disco com o dedo ou use 1 a 4 para trocar notas. No Eco, repita as sequências com A, B e C. Você também pode seguir as luzes em silêncio.", "Scrub the record with your finger or press 1–4 to change notes. In Echo, repeat the pattern with A, B and C. You can follow the lights in silence, too.")}</p></li>
+    </ol><div class="note">${tr("Até 20 MB e 60 segundos. WAV de 16 bits ou clipe com áudio compatível com seu navegador. Nada sai do aparelho.", "Up to 20 MB and 60 seconds. 16-bit WAV or a clip your browser can decode. No files leave your device.")} ${live ? tr("As notas originais vêm de uma única requisição salva do Jev. Os remixes são seus.", "The original notes come from one saved Jev request. The remixes are yours.") : ""}</div>
+    <p>${tr("Na Faixa secreta, escolha Desafiar. O cartão em PNG ou GIF também é partitura. Quem abrir a imagem inteira no Remix poderá ouvir as nove faixas. Para testar em dois aparelhos, abra o leitor no segundo, escolha Ouvir outro aparelho e toque um disco no primeiro.", "In Hidden track, choose Share. Your GIF or PNG is a score. Open the full image in Remix to hear all nine tracks. For a two-device test, choose Listen to another device in the reader, then play a record here.")}</p>
+    <div class="links">${btn("show", icon("vinyl") + tr("Show do Biti", "Biti Live"))}${btn("dig", icon("disc") + tr("Faixa secreta", "Hidden track"))}${!s.packet.archive ? link("example/Receiver.html?lang=" + tr("pt", "en"), tr("Leitor independente", "Blind receiver"), icon) : ""}${btn("proof", tr("Ver prova", "View proof") + icon("next"))}${btn("match", tr("Jogar com as imagens", "Play the visual rounds") + icon("next"))}</div>`;
+    return;
+  }
   if (type === "about") {
     root.innerHTML =
       opener(tr("Um erro de folga.", "One mistake to spare."), "Double Take") +
@@ -40,7 +55,8 @@ export function modalBody(root, type, s) {
         <li><b>${tr("A segunda leitura", "The second look")}</b><p>${tr("Com o Jev, uma requisição reúne quatro escolhas de linha, uma caixa de localização e uma pergunta de presença. Para aceitar o resultado, o código também compara o recorte com a referência oficial.", "One Jev request combines four row choices, one bounding box and a presence check. Before accepting the result, the code also compares the crop against the official mark.")}</p></li>
       </ol>
       <div class="note">${live ? tr("Este arquivo reproduz uma resposta salva do Jev.", "This file replays a saved Jev response.") : tr("Este arquivo mostra uma execução local, sem chamadas ao Jev. O jogo também funciona sem internet.", "This file shows a local run with zero Jev calls. The game works offline too.")}</div>
-      <div class="links">${btn("proof", tr("Testar uma troca", "Try changing a row") + icon("next"))}${link(challenge, tr("Desafio no X", "Challenge on X"), icon)}
+      <p>${tr("No Eco, você ganha três estrelas por acertar sem repetir, duas se repetir a sequência ou errar uma nota e uma se precisar de outra tentativa. As nove faixas formam seu álbum.", "In Echo, earn three stars for a clean first try, two for a replay or a single slip, one after a retry. Nine tracks make your album.")}</p>
+    <div class="links">${btn("show", icon("vinyl") + tr("Show do Biti", "Biti Live"))}${btn("echo", icon("game") + tr("Jogar Eco", "Play Echo"))}${btn("dig", icon("disc") + tr("Faixa secreta", "Hidden track"))}${btn("notes", icon("vinyl") + tr("Como ler o som", "How to read the song"))}${btn("proof", tr("Testar uma troca", "Try changing a row") + icon("next"))}${link(challenge, tr("Desafio no X", "Challenge on X"), icon)}
       ${!s.packet.archive ? '<a class="offline-get" href="example/Double-Take.html" download="Double-Take.html">' + icon("save") + tr("Baixar jogo offline", "Download offline game") + "</a>" : ""}</div>`;
     return;
   }
@@ -61,15 +77,18 @@ export function modalBody(root, type, s) {
     <p>${note}</p>
     <div class="finding"><canvas width="156" height="156" aria-hidden="true"></canvas>
       <div><strong>X ${location.x} · Y ${location.y}</strong><span>${location.w} × ${location.h} px &nbsp; / &nbsp; ${input.width} × ${input.height} px</span></div></div>
-    <h3>${tr("Mude uma resposta.", "Change one answer.")}</h3>
+    <h3>${recent?.track ? tr("Sua faixa ", "Your track ") + recent.track : recent ? tr("Seu remix", "Your remix") : tr("Mude uma resposta.", "Change one answer.")}</h3>
+    ${recent ? `<p class="session-word">${live ? "Jev" : tr("Original", "Original")} · <b>${reading.rows.map((i) => labels[i]).join(" ")}</b>　${tr("Você", "You")} · <b>${recent.word.map((i) => labels[i]).join(" ")}</b></p>` : ""}
     <p>${tr("Toque nas letras para trocar uma linha. Depois, tente mudar duas. A posição na imagem decide se o resultado passa.", "Tap a letter to change one row. Then try changing two. The spot in the image decides whether the result passes.")}</p>
     <div class="proof-tools"><div class="bits"></div>${btn("reset-word", icon("redo"), "reset", tr("Restaurar", "Restore"))}</div>
     <div class="verdict" aria-live="polite"></div>
+    ${recent?.track ? `<p class="small">${tr("O baixo repete o alvo. A melodia toca sua faixa. No leitor, confira o álbum e troque só o baixo para fazer a seleção mudar de lugar.", "The bass repeats the target. The lead plays your track. Check the album in the receiver and swap just the bass to move the selection.")}</p>` : ""}
     ${btn("inputs", icon("image") + tr("Ver as 14 imagens", "Inspect all 14 images") + icon("next"), "inspect")}
     <details><summary>${tr("Dados da execução", "Run details")}${icon("more")}</summary>
       <dl>
         <dt>${tr("Respostas salvas", "Saved responses")}</dt><dd>${reading.rows.map((i) => labels[i]).join(" · ")}</dd>
         <dt>${tr("Código do símbolo", "Symbol code")}</dt><dd>${result.word.map((i) => labels[i]).join(" · ")}</dd>
+        ${live ? `<dt>${tr("Confiança por fileira", "Row confidence")}</dt><dd>${reading.rows.map((_, i) => Math.round(evidence.answers["row" + (i + 1)].confidence * 100) + "%").join(" · ")}</dd>` : ""}
         <dt>${tr("Correlação do logo", "Logo correlation")}</dt><dd>${f(check.best)}</dd>
         <dt>${tr("Segunda maior", "Runner-up")}</dt><dd>${f(check.runnerUp)}</dd>
         <dt>${tr("Semente", "Seed")}</dt><dd>${report.seed}</dd>
@@ -78,7 +97,7 @@ export function modalBody(root, type, s) {
       <p class="small">${tr("A correlação mede a semelhança dos pixels, de −1 a 1. As coordenadas partem do canto superior esquerdo. O replay foi desacelerado para visualização.", "Correlation measures pixel similarity from −1 to 1. Coordinates start at the top left. The replay is slowed down for viewing.")}</p>
       <div class="checksum">SHA-256 · ${input.puzzle}</div>
     </details>
-    <div class="links">${btn("json", icon("save") + tr("Baixar JSON", "Save JSON"))}${btn("save-image", icon("image") + tr("Salvar imagem", "Save image"))}</div>`;
+    <div class="links">${!s.packet.archive ? link("example/Receiver.html?lang=" + tr("pt", "en"), tr("Leitor independente", "Blind receiver"), icon) : ""}${btn("hunt", icon("play") + tr("Rever busca", "Replay search"))}${btn("json", icon("save") + tr("Baixar JSON", "Save JSON"))}${btn("save-image", icon("image") + tr("Salvar imagem", "Save image"))}</div>`;
   const c = root.querySelector("canvas").getContext("2d");
   const { x, y, w, h } = location;
   c.imageSmoothingEnabled = false;
@@ -88,7 +107,7 @@ export function modalBody(root, type, s) {
   c.drawImage(s.photo, x, y, w, h, (156 - w * r) / 2, (156 - h * r) / 2, w * r, h * r);
   const buttons = root.querySelector(".bits"),
     verdict = root.querySelector(".verdict");
-  let values = reading.rows.slice();
+  let values = recent?.word?.slice() ?? reading.rows.slice();
   function update() {
     buttons.innerHTML = values
       .map((v, k) =>

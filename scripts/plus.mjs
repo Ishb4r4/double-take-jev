@@ -1,6 +1,6 @@
 // Release acceptance suite. HTTP requests are served by an in-process
 // fixture, using the local hosted edition. No calls to the live site.
-import { chromium } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -12,12 +12,19 @@ import { deal, decode, encode } from "../src/code.mjs";
 import { duelCase } from "../web/duel.js";
 const executablePath =
   process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
-const browser = await chromium.launch({ executablePath, args: ["--enable-unsafe-swiftshader"] });
+const browser =
+  process.env.DT_BROWSER === "firefox"
+    ? await firefox.launch()
+    : process.env.DT_BROWSER === "webkit"
+      ? await webkit.launch({ executablePath: process.env.WEBKIT_PATH })
+      : await chromium.launch({ executablePath, args: ["--enable-unsafe-swiftshader"] });
 import { createServer } from "node:http";
 const offline = pathToFileURL(resolve("example/Double-Take.html")).href;
 const files = {
   "": "text/html",
   "assets/plates.bin": "application/octet-stream",
+  "assets/biti.webp": "image/webp",
+  "assets/biti.gif": "image/gif",
   "assets/solid.webp": "image/webp",
   "puzzle.jpg": "image/jpeg",
   "example/Double-Take.html": "text/html",
@@ -114,7 +121,15 @@ try {
   await press("vs-again");
   await play("caba8");
   assert.match(await text("h2"), /fixed/);
-  await press("vs-again");
+  await press("vs-song");
+  await visible(".mx-key");
+  assert.equal((await p.locator(".mx-key strong").allTextContents()).join(""), "CABA");
+  assert.match(await text(".mx-verdict"), /CABA.*AABA/);
+  await press("mx-reset");
+  assert.equal((await p.locator(".mx-key strong").allTextContents()).join(""), "AABA");
+  await press("home");
+  await press("match");
+  await visible(".vs-row");
   await play("ccba8");
   assert.match(await text("h2"), /vetoed/);
   await press("vs-again");

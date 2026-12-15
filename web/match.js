@@ -1,4 +1,5 @@
 import { decode, labels } from "../src/code.mjs";
+import { celebrate } from "./celebrate.js";
 import { archiveFor, loadError } from "./archive.js";
 
 // A blind human run on the same strips. No prior answer or coordinate is shown.
@@ -94,7 +95,7 @@ export function match(main, s, saved) {
             );
     const line = (label, a, pos) =>
       `<div class="vs-line"><span>${label}</span>${a.map((v, k) => `<b class="${v === truth[k] ? "yes" : "no"}">${labels[v]}</b>`).join("")}<b class="${pos === result.id ? "yes" : "no"}">${icon(pos === result.id ? "check" : "close")}</b><strong>${score(a) + Number(pos === result.id)}/5</strong></div>`;
-    const actions = `<div class="vs-options">${btn("duel", icon("scan") + tr("Caso do dia", "Daily case"), "primary")}${btn("vs-again", icon("redo") + tr("Repetir", "Retry"), "outline")}</div>`;
+    const actions = `<div class="vs-options">${btn("vs-song", icon("vinyl") + tr("Ouvir jogada", "Play my picks"), "primary")}${btn("vs-again", icon("redo") + tr("Repetir", "Retry"), "outline")}</div>`;
     main.innerHTML = `<section class="vs vs-end"><div class="vs-copy">
    <div class="eyebrow"><i class="pulse"></i>${pitch()} <b>/</b> ${tr("Resultado", "Result")}</div>
    <h2 tabindex="-1">${title}</h2><p class="vs-text">${desc}</p>
@@ -108,7 +109,7 @@ export function match(main, s, saved) {
     <div class="vs-lab"></div>
     <p>${tr("Esta é uma cópia do código correto. Troque uma letra, depois duas. O recorte muda?", "Start with a copy of the correct code. Flip one letter, then two. Does the crop move?")}</p>
    </div>
-   <div class="vs-nav">${home()}${btn("proof", icon("eye") + tr("Ver prova", "View proof"), "vs-back")}</div>
+   <div class="vs-nav">${home()}${btn("duel", icon("scan") + tr("Caso do dia", "Daily case"), "vs-back")}${btn("proof", icon("eye") + tr("Ver prova", "View proof"), "vs-back")}</div>
    </section>`;
     simulate();
     main.querySelector("h2").focus({ preventScroll: true });
@@ -196,6 +197,7 @@ export function match(main, s, saved) {
       return;
     }
     if (cell >= 0) {
+      if (id === "vs-song") return s.navigate("mix", { word: rows, fromMatch: true, autoPlay: true });
       if (id === "vs-reset") {
         lab = null;
         simulate();
@@ -220,6 +222,8 @@ export function match(main, s, saved) {
     } else return;
     lock = performance.now() + 175;
     render();
+    if (cell >= 0 && deck.atlas[cell] === result.id && decode(deck.rounds, rows).id === result.id)
+      celebrate(main.querySelector(".vs-score"), s, true);
   }
   async function init() {
     main.innerHTML = `<section class="vs-wait"><p role="status">${tr("Conferindo as 14 imagens…", "Checking the 14 images…")}</p>${home()}</section>`;

@@ -6,6 +6,7 @@
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
     "fontkit": "3.0.0",
+    "gifenc": "1.0.3",
     "sharp": "^0.35.6",
     "three": "0.187.0"
   },
@@ -22,10 +23,25 @@
     "format": "prettier --write --print-width 110 hunt.mjs \"src/*\" \"test/*\" \"web/*\" \"studio/*\" \"scripts/*\"",
     "gauntlet": "node scripts/gauntlet.mjs",
     "test:plus": "node scripts/plus.mjs",
-    "check": "npm run build && npm test && npm run gauntlet && npm run test:ui && npm run test:plus"
+    "check": "npm run build && npm test && npm run gauntlet && npm run test:ui && npm run test:plus && npm run test:records && npm run test:receiver && npm run test:cards && npm run test:encore && npm run test:show && npm run test:boards",
+    "listen": "node scripts/listen.mjs",
+    "test:records": "node scripts/records.mjs",
+    "test:receiver": "node scripts/receiver.mjs",
+    "test:cards": "node scripts/cards.mjs",
+    "test:radio": "node scripts/radio.mjs",
+    "test:acoustics": "node scripts/acoustics.mjs",
+    "test:codecs": "node scripts/codecs.mjs",
+    "test:media": "npm run test:codecs && npm run test:acoustics && npm run test:radio",
+    "press": "node studio/press.mjs",
+    "test:boards": "node scripts/exam.mjs",
+    "test:film": "node scripts/transcode.mjs",
+    "cover": "node studio/cover.mjs",
+    "soundtrack": "node studio/flight.mjs",
+    "test:encore": "node scripts/encore.mjs",
+    "test:show": "node scripts/show.mjs"
   },
   "name": "double-take",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12"

@@ -1,26 +1,69 @@
-# Double Take
+# Double Take 4.0 · Can you hear the logo?
 
-**Pick a symbol. Lie once. Four letters give away both the symbol and the lie.**
+[Play the nine records](https://ishb4r4.github.io/double-take-jev/?lang=en#dig) · [Biti Live](https://ishb4r4.github.io/double-take-jev/?lang=en#show) · [Blind receiver](https://ishb4r4.github.io/double-take-jev/example/Receiver.html?lang=en) · [Português](LEIA-ME.md)
 
-I turned [Zach’s hidden TypeSafe logo challenge](https://x.com/prodnotgod/status/2132626327610278035) into a game you and Jev can play by the same rules. One wrong row is recoverable. A separate check can veto the answer.
+[![Biti, a songbird in pink headphones, behind a turntable](assets/cover.jpg)](https://ishb4r4.github.io/double-take-jev/?lang=en#dig)
 
-[Play online](https://ishb4r4.github.io/double-take-jev/?lang=en) · [Português](LEIA-ME.md) · [Inspect the sample](example/receipt.json) · [See the questions](example/request.json)
+For [Zach’s TypeSafe challenge](https://x.com/prodnotgod/status/2132626327610278035), my code cut 1,430 pink shapes to nine finalists. **One Jev request** gave me four row choices, a position and a presence check. I made the four choices the bass line. One of the nine melodies over it carries the same answer with a single wrong note.
 
-![Result and mode for the included run](example/entry.png)
+**Try this before looking at the answer.** [Open the receiver](https://ishb4r4.github.io/double-take-jev/example/Receiver.html?lang=en), choose **Try nine tracks**, then **Check pixels**. Swap just the bass. All nine leads stay the same. The selection moves. Does the new crop still pass?
 
-## Try it
+## Try it offline
 
-Open **index.html** from the extracted folder. Everything runs offline. If you’re reading this on GitHub, download and extract the ZIP first. The HTML includes the image, fonts and renderers.
+Download the [source ZIP](https://github.com/Ishb4r4/double-take-jev/archive/refs/heads/main.zip) and extract it. The game and receiver each work in their own HTML file. No installation or key needed. Open `example/Double-Take.html` and choose English or Portuguese. Audio starts on a gesture.
 
-- **You vs Jev** gives you the four original sets of three strips, then asks you to mark one of nine tiles. Try A/B/C and 1–9 on the keyboard. The five points represent four row choices and the spatial cell. Jev supplied a Box, mapped to its cell. Presence and pixel checks remain separate. No model latency or human speed comparison is implied. The interactive simulator starts with the correct code. Flip two different letters to see the decoded crop jump and the independent position check veto it.
-- **Daily case** reverses the roles. Find the only symbol that occurs three times, then mark the round where it’s missing. A fresh case is derived from the UTC date. Two hints and mistakes cost stars. After solving, try another board or **Memory**, which shows one strip at a time. Keyboard shortcuts are 1–9 for symbols, A–D for rounds and Enter to check.
+| Mode | What to try |
+| --- | --- |
+| [Hidden track](https://ishb4r4.github.io/double-take-jev/?lang=en#dig) | Pick a disc with keys 1–9 or touch. Use Biti's two free hints or play by ear. A winning duet plays your version first and then the repair. |
+| [Biti Live](https://ishb4r4.github.io/double-take-jev/?lang=en#show) | Nine records in 39 seconds. Tap, click or press Space as the pink and white rings meet to change the note on the live mix. P pauses. In **Untimed**, compare two rows and pick one difference with 1–4. |
+| [Remix](https://ishb4r4.github.io/double-take-jev/?lang=en#mix) | Turn the disc or press 1–4, save your WAV and reload it. Open a friend's score card, a puzzle GIF or a supported video. |
+| [Echo](https://ishb4r4.github.io/double-take-jev/?lang=en#echo) | Repeat the notes with A/B/C. Play by ear, use lights, or slow down. Your own nine performances become an album. |
+| [You vs Jev](https://ishb4r4.github.io/double-take-jev/?lang=en#match) | Pick four strips and one spatial cell from the original images. Play your choices as music. Five points compare answers, never model speed. |
+
+**Send a playable postcard.** After a show, save your card. A friend opens the entire image in Remix or Biti Live → Enter pass. The colored letters, centres, bars and wristband restore the playlist, timing mode and your score. An ordinary challenge card opens a record hunt. No sign-in. There is no server-side score validation. A guest pass is for friendly play.
+
+### Read the sound without the game
+
+Open `example/Receiver.html` and choose `example/Hidden-Tracks.wav`. This separate reader gets the challenge photo and reference, with **no saved Jev reply, seed, deck, solution, coordinates or soundtrack** embedded. It proposes a location before you ask for the reference check. The browser version can also read a score card. Audio-only verification from the terminal uses Node.js 22.12+ and the checked-in lockfile.
+
+```sh
+npm ci
+npm run listen -- example/Hidden-Tracks.wav --bare
+npm run listen -- example/Hidden-Tracks.wav
+npm run listen -- example/One-Wrong-Note.wav
+```
+
+Rename the recording or strip container metadata. The decoder uses the PCM samples. For MP3 or MP4, install FFmpeg and pass that filename to `npm run listen --`. The accompanying [one-note clip](example/One-Wrong-Note.wav) contains a single lead. The [nine-record WAV](example/Hidden-Tracks.wav) adds the bass line and an arrangement of **Voo Duplo**. Saving the album preserves its intentional slips, even if you corrected them live.
+
+<details>
+<summary>See the solution, evidence and a counterexample</summary>
+
+The saved run of `jev-1.14.0` answered **A A B A**, all four correct. The Noul value was 0.76 and the Box confidence was 0.86. The selected symbol is 02. My code introduced the errors. Track **07** has A A C A. Three rows still intersect at symbol 02. Its crop starts at **(1176, 599)** and measures 21 × 30 in the supplied 1671 × 941 JPEG. With **C A C A**, two answers have changed and the code points to a different symbol. The position and image checks reject that guess.
+
+[Receipt](example/receipt.json) · [Model output](example/evidence.json) · [Question plan](example/request.json) · [14 original input plates](example/plates/) · [Result image](example/entry.png)
+
+</details>
+
+### Where the information lives
+
+1. [The composer](src/music.mjs) plays two pickup bells. The lead plays four notes twice. A, B and C are A4, B4 and C5. Each note is a row choice. For the album the four recorded choices repeat one octave below. The other eight leads and the one-note variations are made locally.
+2. [Sixteen chimes](src/chimes.mjs) play the public 32-bit shuffle seed with a CRC-8 in base six. Their heights appear as violet bars on the printed score. They carry neither a symbol number nor a pixel location. A checksum detects many mistakes but offers no authentication.
+3. [The listener](src/listen.mjs) measures candidate frequencies in Hann windows, checks that each lead repeats, and looks for a consistent low line across 18 repetitions. [The blind search](src/blind.mjs) reruns segmentation on the original image, reconstructs the shuffle, and decodes the words. Only the explicit image check uses the reference to confirm the proposed crop. A different image can reorder or remove the finalists.
+4. [The live mix](src/flight.mjs) adds an original arrangement of synthesized strings, keys, brass, bass, hand percussion and bird calls. Two takes share one audio clock. A hit crossfades into the local correction until the next record. Scores are 100 per hit plus 10 within 86 ms. The outer window is ±215 ms. Device latency can affect timing.
+5. [The printed card](src/print.mjs) doubles as a score. In a [challenge pass](src/guest.mjs) the nine centres record a miss, hit or perfect. The first stripe selects the mode and seven more check the score and album together. A damaged guest pass can still be readable as a plain puzzle.
+
+The web reader accepts clips up to 20 MiB and 60 seconds. Browser codec support varies. A silent video can be read from a whole 4:5 score at its beginning or end. A still image alone cannot establish what sound was played. **Listen to another device** requests a microphone only on demand in a supported secure context, stops within 15 seconds and processes samples on the device. One record can identify a candidate. Use the full file for the two-voice album test.
+
+### More games and evidence
+
+- **Daily** reverses the roles. Find the only symbol that occurs three times, then mark the round where it’s missing. A fresh case is derived from the UTC date. Two hints and mistakes cost stars. After solving, try another board or **Memory**, which shows one strip at a time. Keyboard shortcuts are 1–9 for symbols, A–D for rounds and Enter to check.
 - **Lie to me** lets you secretly choose one of nine symbols. Answer four times with A, B or C. You may lie in one round. A single mismatch unlocks **Challenge a friend**. Pass your device, save the four clues as an image or copy a link on the hosted site. The other person solves your actual four choices. If the guess seems wrong, select **Wrong symbol?** and identify your intended symbol to see all disagreements.
-- **Privacy**. Classic progress is local to the tab. The daily case uses local storage and still works if storage is blocked. A friend link encodes only the shuffle seed and four answers in its fragment. Anyone with it can reconstruct the solution. It contains no name, account or device identifier. Sharing is manual.
-- **Watch hunt** replays the saved run slowly. Drag the timeline to inspect the elimination, lineups and final crop.
+- **Privacy**. A device can remember daily results, progress and personal bests if local storage is available. A classic link contains the seed and four choices. A music link contains the album and optionally the guest score. Anyone with an invite can reconstruct the puzzle. No account, name or device identifier is included. Sharing is manual.
+- **Replay** replays the saved run slowly. Drag the timeline to inspect the elimination, lineups and final crop.
 - **View proof** shows the recorded answers. Change a letter, then two. Compare the decoded symbol against the position check.
 - **Inspect all 14 images** opens the actual PNG inputs. Hide highlights to try the four Choices yourself, then use the arrow keys to reach the atlas. A Jev replay overlays the returned Box. Local vision outlines the cell matching the pixel check. **Save ZIP** exports all 14 PNGs plus the question plan, evidence and receipt. SHA-256 checks the images against the receipt when Web Crypto is available.
 - **Lab** runs the local detector again in your browser. Move, erase or clone the logo. The scene generator knows the location. The detector receives only pixels, a reference and a shuffle seed.
-- **X code** decodes replies to the audience film. Choose **Save the picture challenge** to export the same four rounds as a single playable, 1600 × 2000 image. Everyone can reply with four letters. The normal game uses fresh layouts.
+- **3.0 code** decodes replies to the audience film. Choose **Save the picture challenge** to export the same four rounds as a single playable, 1600 × 2000 image. Everyone can reply with four letters. The normal game uses fresh layouts.
 - **Original image** lets you search with a magnifying glass. Use the arrow keys, Shift for a larger step and Enter to check.
 
 The word next to the green dot identifies the run. A **Local vision** file uses zero API calls. A **Jev replay** uses saved model output. Loading the page never sends a request to TypeSafe.
@@ -65,44 +108,49 @@ This is the ternary **[4, 2, 3] Hamming code**. Each of the nine symbols owns it
 1. Extract the red channel. Link bright runs across gaps of one pixel. Keep components spanning 15–32 pixels per axis. These settings are for the original 1671×941 JPEG.
 2. Center each silhouette in 32 packed rows. Compare it with its closest neighbor by Dice distance, pruning pairs that cannot improve the exact score. Keep the nine most unusual shapes. The rarest shape in the original is a decoy.
 3. In local mode only, compare the binary silhouettes with the official mark to pick a row per round. These four scores share the same shape data. They are not independent trials.
-4. Cross-check the selected crop by normalized correlation against the official strokes over all retained components. Accept if the top score is at least 0.63, beats the next by at least 0.14 and identifies the same crop. These are puzzle-specific thresholds. Correlation is a similarity measure, not a probability.
+4. Cross-check the selected crop by normalized correlation against the official strokes over all retained components. Accept if the top score is at least 0.63, beats the next by at least 0.14 and identifies the same crop. These are puzzle-specific thresholds. Correlation measures visual similarity.
 
-The logo’s coordinates use the top left of the original JPEG. The measured crop starts at **(1176, 599)** and spans **21×30 pixels**. Those values are regression expectations only. Neither reader uses a stored answer to choose the location.
+The logo’s coordinates use the top left of the original JPEG. The measured crop starts at **(1176, 599)** and spans **21×30 pixels**. Those values serve as regression expectations. The player replays the saved run. The standalone receiver reconstructs the location from the media and image.
 
 ## Reproduce and test
 
 ```sh
+npm ci
 npm run verify -- example
+npm run demo -- --seed 901
 npm run build
 npm test
 npm run gauntlet
-npm run test:plus
-npm run bench
-npm run test:ui
+npm run test:boards
 npm run preview
 ```
 
-- Verification regenerates the plates, hashes the inputs, recomputes the decisions and checks the saved evidence, questions and mapping. It does not authenticate a remote response or call a model. Use the locked dependency versions. Different native image encoders may change a plate’s bytes.
-- The demo creates a fresh local run. Use `npm run demo -- --seed 901` for a fixed shuffle. `npm run build` validates the saved example and rebuilds the offline player, the hosted page, its lazy-loaded archive and the distribution ZIP. No key is needed. Keep the root, assets and example together. `npm run gauntlet` specifically pins the submitted Jev fixture and exercises 4,096 decks. `npm run test:plus` adds hosted and offline browser tests, corruption and recovery, invitations and 140 layout checks.
-- Unit tests include 1,000 deals × 81 answer words, two-error conflicts, moved and missing targets, clones, recompression, brightness changes and mock HTTP tests using the real SDK. They do not measure Jev accuracy.
-- [The transport test](test/plates.test.mjs) intercepts the default SDK upload in memory and decompresses it. A separate reader sees only the multipart image references and PNGs. It compares foreground masks with Jaccard similarity, locates the target in the atlas and reconstructs all four answers across four shuffles. This catches scrambled criteria, duplicate or missing crops and changes between the in-app archive and the wire format.
-- The benchmark alternates the original and optimized prefilter for 30 measured iterations after five warm-ups. Both must return identical bounding boxes, areas and distances. It excludes image decoding, file output and network time.
-- UI checks need Chromium. Use `CHROMIUM_PATH` if it is outside the usual locations. They cover eight views at 16 viewport sizes in Portuguese and English, the video decoder, input controls, downloads, direct links and playback. The tests compare all 17 files in the exported evidence archive with the originals.
-- Preview serves only the self-contained file at [localhost](http://127.0.0.1:3000). Pass a run directory with `npm run preview -- run-jev-…`.
+- Verification regenerates the plates, hashes the inputs and checks the saved evidence against the question plan. This is a consistency check. It cannot authenticate a remote service. Keep the locked dependency versions. A different native encoder can change PNG bytes.
+- `demo` creates a fresh **local** vision run. `build` verifies the recorded example and rebuilds the portable player, independent reader, two WAVs, web page, lazy-loaded archive and source ZIP. No API call is made. `preview` serves just the game files at [localhost](http://127.0.0.1:3000). Set `PORT` or pass a run directory to preview a different build.
+- `npm run check` runs the build, unit and browser tests, exhaustive checks and board experiments. Browser tests need Chromium installed. Set `CHROMIUM_PATH` if necessary. Extra engines use Playwright browser binaries matched to the locked `playwright-core` version. For example, `DT_BROWSER=firefox npm run test:show`. Set `WEBKIT_PATH` for a custom WebKit launcher. An environment that blocks local file URLs cannot run the corresponding offline navigation checks in that engine.
+- `npm run gauntlet` checks the submitted run, all 81 words on 4,096 different decks, the independent spatial and presence tests and two-error cases. The [SDK transport test](test/plates.test.mjs) inspects the actual multipart payload in memory without sending it. `npm run bench` compares both prefilters on the same pixels.
+- `npm run test:boards` reuses **one recording**. There are 129 fixtures including the original. On 48 cyclic shifts plus 48 JPEG variants, using the old candidate ordering without registration proposed the right location 39 times. With the original puzzle as a baseline, [shape alignment](src/align.mjs) and reference verification recovered all 96 within 2 px per axis and 4 px per dimension. It abstained on all 16 erased and 16 duplicated targets. For this image the direct optical baseline also solved the 96 positives. These are tests of the **local decoder** on variations of one puzzle. They cannot estimate Jev accuracy or generalization. To reproduce registration on a transformed copy, use `npm run listen -- example/Hidden-Tracks.wav --baseline puzzle.jpg --image copy.jpg`.
+- `npm run test:media` adds FFmpeg codec tests, simulated room degradations and a synthetic browser microphone source. `DT_REAL=1 npm run test:show` plays a timed 39-second round. `DT_LAYOUT=1 npm run test:show` checks the show at 21 viewport sizes. No real microphone, third-party social transcoder or listener study is implied.
+- `npm run test:cards` reads still and animated score images back through the browser. Set `DT_VIDEO_CARD=1` for silent-video conversions. `npm run test:film -- media/Double-Take-EN.mp4` checks five local re-encodes including 240 × 300 with 32 kbps AAC. Some noisy or cropped inputs will fail. Keep the original WAV.
 
-## Make the films
+## Make the music and films
 
-The optional renderer needs Chromium, FFmpeg with libx264 and the development dependencies. Both cuts include original synthesized stereo music. Replace `example` with a verified run folder to render that specific run.
+Use Chromium, FFmpeg with libx264, libmp3lame and AAC, and the development dependencies. Render into an empty folder. The full film plays all nine records. The short cut carries a single altered phrase amid illustrative music.
 
 ```sh
-npm run movie -- hunt example media render
-npm run movie -- play example media render
+npm run soundtrack -- media
+npm run press -- full en render media
+npm run press -- pocket pt render media
+npm run cover -- media
 ```
 
-Append `pt` after `render` to make a Brazilian Portuguese version. The hunt cut includes a deliberate letter change to demonstrate error correction. That illustration is separate from the recorded model answers. The play cut uses the fixed public deal in [video-code.js](web/video-code.js). For example, `CABC` reveals symbol 02 and a lie in round 3.
+Use `pt` or `en` for the other language. Use `sample` instead of `render` to inspect frames first. The game and reader verify the audible message independently of the filename. The full film also ends with a playable score card.
+
+For the original cuts run `npm run movie -- hunt example media render` or `npm run movie -- play example media render`. Append `pt` for Portuguese. The earlier audience game uses a different deal. A four-letter reply to that game belongs in **3.0 code**.
 
 ## Sources and scope
 
 - [Original puzzle by Zach](https://pbs.twimg.com/media/HZicDELakAAsa1W.jpg?name=orig) and [TypeSafe’s favicon](https://framerusercontent.com/images/aNFzSFxM4fjICmnibw7npfZjcQ.png) are included as challenge inputs. The logo belongs to TypeSafe. This is an independent challenge entry.
 - [Images](https://docs.typesafe.ai/images) · [Box](https://docs.typesafe.ai/primitives/box) · [TypeSafe JS SDK](https://www.npmjs.com/package/@typesafe-ai/sdk)
 - The cover mesh follows the reference icon. The game pieces are colored reliefs of the nine crops. Jev sees the original pink crops. Font licenses for Inter Tight and IBM Plex Mono are included in the HTML.
+- Biti, the headphone-wearing bird, is original artwork made with OpenAI Images. The still and animated assets ship with the player. The score was composed locally in JavaScript. No player has access to any creator account or API credit.

@@ -12,6 +12,13 @@ export function draft(report) {
   const word = reading.rows.map((r) => labels[r]).join("");
   const decoded = result.word.map((r) => labels[r]).join("");
   if (!live) return "Local run only. Use npm start for the Jev challenge. No Jev call was made.";
+  if (word === decoded) {
+    return [
+      "Can you hear the @typesafeai logo?",
+      `One Jev request. I put its four choices (${word}) on bass. Nine melodies play over it. Which one is a single note off? Pause on the last frame and reply 01–09.`,
+      "Play [GAME LINK]\nCode [SOURCE LINK]",
+    ].join("\n\n");
+  }
   return [
     `I made Jev play a game where one wrong answer is allowed.`,
     `${count.toLocaleString("en-US")} shapes → 9 finalists. One request. 4 Choices form an error-correcting code. A Box and a Noul check it.`,
@@ -32,7 +39,9 @@ export async function bundleEntry(dir, report, source) {
     "hunt.mjs",
     ".gitignore",
     "assets/solid.webp",
-
+    "assets/biti.webp",
+    "assets/biti.gif",
+    "assets/cover.jpg",
     "ref.png",
   ]) {
     files[path] = await readFile(path);
@@ -45,7 +54,16 @@ export async function bundleEntry(dir, report, source) {
     }
   }
   files["puzzle.jpg"] = source.puzzle;
-  for (const name of ["receipt.json", "evidence.json", "request.json", "entry.png", "Double-Take.html"]) {
+  for (const name of [
+    "receipt.json",
+    "evidence.json",
+    "request.json",
+    "entry.png",
+    "Double-Take.html",
+    "Receiver.html",
+    "One-Wrong-Note.wav",
+    "Hidden-Tracks.wav",
+  ]) {
     files["example/" + name] = await readFile(join(dir, name));
   }
   Object.assign(files, hostedFiles(files["example/Double-Take.html"].toString(), report));

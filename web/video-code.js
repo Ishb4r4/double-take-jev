@@ -10,9 +10,9 @@ export function videoCode(root, s) {
   const { tr, icon, btn, photo, report, audio, download } = s;
   const pieces = glass(photo, report.candidates);
   root.innerHTML = `
-    <div class="eyebrow"><i class="pulse"></i>${tr("Vídeo interativo", "Interactive film")}</div>
+    <div class="eyebrow"><i class="pulse"></i>${tr("Desafio original · 3.0", "Original challenge · 3.0")}</div>
     <h2 id="dialog-title">${tr("Quatro letras.", "Four letters.")}</h2>
-    <p id="word-help">${tr("Só para a imagem ou o vídeo. O jogo livre embaralha as linhas. Vale mentir uma vez. Duas mentiras podem dar outro símbolo.", "Use the picture or film only. Free play shuffles the rows. One lie is fine. Two may give you the wrong symbol.")}</p>
+    <p id="word-help">${tr("Use as quatro rodadas de “Minta uma vez”. As linhas mudam no jogo livre. Uma mentira pode ser corrigida. Duas podem apontar outro símbolo.", "Use the four rounds from “One Lie Allowed”. Free play shuffles the rows. One lie can be corrected. Two may give you the wrong symbol.")}</p>
     <form class="decoder" autocomplete="off">
       <input id="word" inputmode="text" autocorrect="off" aria-describedby="word-help word-error" aria-label="${tr("Código de quatro letras", "Four-letter code")}" placeholder="· · · ·" spellcheck="false" autocapitalize="characters">
       ${btn("clear", icon("redo"), "reset", tr("Limpar", "Clear"))}

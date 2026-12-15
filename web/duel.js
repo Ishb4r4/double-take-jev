@@ -66,7 +66,12 @@ export function duel(main, s, saved) {
   // Preserve both the sender's reported rows and unseal state across language changes.
   // An invite and its solution never enter the daily save.
   let d = saved?.invite
-    ? { ...fresh("friend", saved.invite.seed), answers: [...saved.invite.answers], sealed: true }
+    ? {
+        ...fresh("friend", saved.invite.seed),
+        answers: [...saved.invite.answers],
+        sealed: true,
+        received: Boolean(saved.received),
+      }
     : saved
       ? { ...saved }
       : daily();
@@ -134,12 +139,12 @@ export function duel(main, s, saved) {
         <div class="eyebrow"><i class="pulse"></i>${gameType()}</div>
         <div class="dt-hand" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<span style="--tilt:${i * 13 - 19.5}deg">${icon("logo")}</span>`).join("")}</div>
         <h2>${tr("Quatro pistas. <em>Uma mentira.</em>", "Four clues. <em>One lie.</em>")}</h2>
-        <p class="dt-clue">${tr("Passe o celular a quem vai investigar. Recebeu o desafio? Descubra o símbolo e a rodada da mentira.", "Pass the phone to the detective. Got the challenge? Find the hidden symbol and the round your friend lied in.")}</p>
+        <p class="dt-clue">${d.received ? tr("Um símbolo aparece em três cartas. Descubra qual é e em qual carta ele sumiu.", "One symbol appears on three cards. Find it and the one card where it’s missing.") : tr("Passe o celular a quem vai investigar ou envie o enigma. Sua resposta está escondida.", "Pass the phone to a detective or send the puzzle. Your answer stays hidden.")}</p>
         <div class="dt-actions">
           ${btn("unseal", tr("Abrir desafio", "Open challenge") + icon("next"), "primary")}
           ${btn("friend-card", icon("save") + tr("Salvar enigma", "Save puzzle"), "outline")}
         </div>
-        ${s.canLink ? btn("friend-link", icon("external") + tr("Copiar link", "Copy link"), "plain") : ""}
+        ${d.received ? btn("mix", icon("vinyl") + tr("Conhecer o remix", "Try the remix"), "plain") : s.canLink ? btn("friend-link", icon("external") + tr("Copiar link", "Copy link"), "plain") : ""}
         <div class="dt-share" role="status" data-friend-status></div>
       </section>`;
       return;
@@ -186,7 +191,9 @@ export function duel(main, s, saved) {
       ? (mode === "friend"
           ? btn("game", icon("redo") + tr("Desafiar de volta", "Challenge back"), "primary")
           : btn("rematch", icon("redo") + tr("Novo caso", "New case"), "primary")) +
-        btn("memory", icon("eye") + tr("Memória", "Memory"), "outline")
+        (mode === "friend"
+          ? btn("mix", icon("vinyl") + tr("Remixar", "Remix"), "outline")
+          : btn("memory", icon("eye") + tr("Memória", "Memory"), "outline"))
       : button(
           "accuse",
           tr("Conferir", "Check") + icon("next"),
@@ -204,7 +211,8 @@ export function duel(main, s, saved) {
           : "");
     const secondary =
       (mode !== "daily"
-        ? btn("daily", tr("Caso do dia", "Daily case"))
+        ? btn("daily", tr("Caso do dia", "Daily case")) +
+          (won && mode === "friend" ? btn("memory", icon("eye") + tr("Memória", "Memory")) : "")
         : won
           ? btn("sharecase", icon("external") + tr("Compartilhar resultado", "Share result"))
           : "") + (won && mode !== "friend" ? btn("game", tr("Trocar papéis", "Switch roles")) : "");

@@ -1,4 +1,12 @@
 const paths = {
+  mic: '<rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/>',
+  disc: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3.5"/><path d="M5.5 12A6.5 6.5 0 0 1 12 5.5M18.5 12a6.5 6.5 0 0 1-6.5 6.5"/>',
+  upload: '<path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
+  note: '<path d="M8 17V6l12-3v11M8 10l12-3"/><ellipse cx="5" cy="17" rx="3" ry="2.7"/><ellipse cx="17" cy="14" rx="3" ry="2.7"/>',
+  share:
+    '<path d="m9 5 3-3 3 3M12 2v13M7 9H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1h-2"/>',
+  undo: '<path d="M9 6 3 12l6 6m-6-6h12a5 5 0 0 1 5 5v2"/>',
+  vinyl: '<path d="M3 10v4m4-8v12m5-15v18m5-13v8m4-6v4" stroke-width="2.2"/>',
   flask:
     '<path d="M9 3h6m-5 0v7L3.5 19Q2.4 21 5 21h14q2.6 0 1.5-2L14 10V3M7.3 14h9.4"/><path d="M11 17h.1m4 1h.1"/>',
   logo: '<path d="M3 12 9.5 3h6L9 12l6.5 9h-6ZM13 12l6.5-9H26l-6.5 9 6.5 9h-6.5Z" stroke="none" fill="currentColor"/>',
@@ -48,7 +56,92 @@ export function download(name, value) {
 }
 export function soundEngine() {
   let context = null,
-    enabled = false;
+    enabled = false,
+    mutedByPlayer = false;
+  const playing = new Set();
+  function connect() {
+    if (!context) context = new AudioContext();
+    if (context.state === "suspended" || context.state === "interrupted") context.resume().catch(() => {});
+  }
+  function stop() {
+    for (const cancel of playing) cancel();
+  }
+  function sample(track, hz, amplitude = 0.84, delay = 0) {
+    if (!enabled || !context) return null;
+    const src = context.createBufferSource(),
+      g = context.createGain(),
+      b = context.createBuffer(1, track.length, hz);
+    b.copyToChannel(track, 0);
+    src.buffer = b;
+    const now = context.currentTime;
+    const start = now + delay;
+    g.gain.value = amplitude;
+    src.connect(g).connect(context.destination);
+    const cancel = () => {
+      if (!playing.delete(cancel)) return;
+      const t = context.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.018);
+      src.stop(t + 0.02);
+    };
+    src.onended = () => playing.delete(cancel);
+    src.start(start);
+    playing.add(cancel);
+    return { cancel, time: () => context.currentTime - start };
+  }
+  // Both stereo takes run off one audio clock. The player crossfades
+  // only the current note. Never rewrite a shared or saved recording.
+  function takes(pair, hz, offset = 0) {
+    if (!enabled || !context) return null;
+    const ctx = context,
+      master = ctx.createGain(),
+      groups = [];
+    master.gain.value = 0.9;
+    master.connect(ctx.destination);
+    for (const channels of pair) {
+      const g = ctx.createGain(),
+        node = ctx.createBufferSource();
+      const buffer = ctx.createBuffer(2, channels[0].length, hz);
+      channels.forEach((channel, i) => buffer.copyToChannel(channel, i));
+      node.buffer = buffer;
+      g.gain.value = groups.length ? 0 : 1;
+      node.connect(g).connect(master);
+      groups.push({ node, g });
+    }
+    const start = ctx.currentTime + 0.045;
+    const origin = start - offset;
+    const delay = Math.min(0.19, Math.max(0, ctx.outputLatency || 0));
+    const cancel = () => {
+      if (!playing.delete(cancel)) return;
+      const t = ctx.currentTime;
+      master.gain.setValueAtTime(master.gain.value, t);
+      master.gain.linearRampToValueAtTime(0, t + 0.016);
+      for (const { node } of groups) node.stop(t + 0.02);
+    };
+    groups[0].node.onended = () => {
+      playing.delete(cancel);
+      master.disconnect();
+    };
+    for (const { node } of groups) node.start(start, offset);
+    playing.add(cancel);
+    return {
+      cancel,
+      time: () => ctx.currentTime - origin - delay,
+      fix(until) {
+        if (!playing.has(cancel)) return;
+        const t = ctx.currentTime,
+          end = origin + until;
+        if (end <= t + 0.038 || groups.length !== 2) return;
+        groups.forEach(({ g }, i) => {
+          g.gain.setValueAtTime(1 - i, t);
+          g.gain.linearRampToValueAtTime(i, t + 0.011);
+          g.gain.setValueAtTime(i, end - 0.02);
+          g.gain.linearRampToValueAtTime(1 - i, end);
+        });
+      },
+    };
+  }
   function tone(freq = 392, duration = 0.18, delay = 0, level = 0.045, type = "sine", end = freq) {
     if (!enabled || !context) return;
     const o = context.createOscillator(),
@@ -61,6 +154,12 @@ export function soundEngine() {
     g.gain.linearRampToValueAtTime(level, at + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, at + duration);
     o.connect(g).connect(context.destination);
+    const cancel = () => {
+      playing.delete(cancel);
+      o.stop();
+    };
+    playing.add(cancel);
+    o.onended = () => playing.delete(cancel);
     o.start(at);
     o.stop(at + duration + 0.01);
   }
@@ -82,14 +181,29 @@ export function soundEngine() {
   }
   return {
     play,
+    sample,
+    takes,
+    stop,
+    enable() {
+      connect();
+      enabled = true;
+      mutedByPlayer = false;
+    },
+    get userMuted() {
+      return mutedByPlayer;
+    },
+    get available() {
+      return typeof AudioContext !== "undefined";
+    },
     get enabled() {
       return enabled;
     },
     toggle() {
-      if (!context) context = new AudioContext();
-      if (context.state === "suspended") context.resume();
+      connect();
       enabled = !enabled;
+      mutedByPlayer = !enabled;
       if (enabled) play("start");
+      else stop();
     },
   };
 }
