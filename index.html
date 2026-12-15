@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Double Take · One lie allowed</title>
+<style>body{margin:0;font:20px system-ui;background:#09080c;display:grid;place-items:center;min-height:100vh}a{color:#ff4c9a}</style>
+</head><body><a href="example/Double-Take.html?lang=en">Play Double Take →</a>
+<script>
+const lang=new URLSearchParams(location.search).get('lang')==='pt'?'pt':'en';
+location.replace("example/Double-Take.html?lang="+lang+location.hash)
+</script></body></html>

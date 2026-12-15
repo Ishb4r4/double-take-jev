@@ -1,0 +1,263 @@
+{
+  "version": 2,
+  "mode": "jev",
+  "input": {
+    "width": 1671,
+    "height": 941,
+    "puzzle": "2b374ae7a68eebcf6bbe798e197581b2d5b959a2c551b59e192a7306f60dc56b",
+    "reference": "fcb8f554778c45ff62b97ca05df643588b39c8c66913736b7fe3485cedd96180"
+  },
+  "seed": 2368404664,
+  "count": 1430,
+  "candidates": [
+    {
+      "x": 667,
+      "y": 172,
+      "w": 19,
+      "h": 19
+    },
+    {
+      "x": 1176,
+      "y": 599,
+      "w": 21,
+      "h": 30
+    },
+    {
+      "x": 46,
+      "y": 6,
+      "w": 26,
+      "h": 23
+    },
+    {
+      "x": 317,
+      "y": 198,
+      "w": 29,
+      "h": 32
+    },
+    {
+      "x": 502,
+      "y": 6,
+      "w": 23,
+      "h": 24
+    },
+    {
+      "x": 809,
+      "y": 815,
+      "w": 26,
+      "h": 21
+    },
+    {
+      "x": 1403,
+      "y": 620,
+      "w": 31,
+      "h": 32
+    },
+    {
+      "x": 1635,
+      "y": 490,
+      "w": 29,
+      "h": 26
+    },
+    {
+      "x": 1293,
+      "y": 300,
+      "w": 30,
+      "h": 28
+    }
+  ],
+  "deck": {
+    "atlas": [
+      7,
+      3,
+      8,
+      5,
+      6,
+      0,
+      2,
+      1,
+      4
+    ],
+    "rounds": [
+      [
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          5,
+          8,
+          4
+        ],
+        [
+          6,
+          7,
+          2
+        ]
+      ],
+      [
+        [
+          5,
+          1,
+          6
+        ],
+        [
+          7,
+          4,
+          3
+        ],
+        [
+          8,
+          0,
+          2
+        ]
+      ],
+      [
+        [
+          7,
+          5,
+          0
+        ],
+        [
+          4,
+          2,
+          1
+        ],
+        [
+          3,
+          6,
+          8
+        ]
+      ],
+      [
+        [
+          7,
+          8,
+          1
+        ],
+        [
+          4,
+          6,
+          0
+        ],
+        [
+          3,
+          5,
+          2
+        ]
+      ]
+    ]
+  },
+  "assets": {
+    "target": "0a9efcc8a65dcf312aef5cdf68f20881a40e344fe32ffeae3ee1744a558e3c8b",
+    "atlas": "f683d84f460c3c6a0b6c16a5a0340e772df46d5e34a125784445ad9028a34a14",
+    "r1A": "6694319c6b966da909e9da727e38e75dd507b49ae7196df5c89f0417784d5d2b",
+    "r1B": "d44c4a40216c6d4983844c055692fecd1b67955a98dc19e89d9551b786d171f5",
+    "r1C": "2feb7fff13f03653c4cc43f3afbc82c348ea4a4500e6cc702331f71bfaaa0cf2",
+    "r2A": "7b6bc99df4d7520db96815ec4a12596edc172e8989992887466867ccbf014ad3",
+    "r2B": "7278f81524646869163eb2a77c262d8235588b4edb9ca7b7a3c9b9a6a5299ffe",
+    "r2C": "8fe7f1d4f0fe13fd1728f2f656615970e43441a49d676965c0edcb937da913fc",
+    "r3A": "0e991e99520ced5eb4fa553326eab1ac2a37e8713864eab3c458a9c41a09ed5f",
+    "r3B": "73f1e01d176e74fcc9555d4877a79898e7aa83f8b0b6613c3cdb1fe8c26e5c77",
+    "r3C": "1a2c1b51bee19125de0927e4af0665f03561c19a294b76e01d3afbdf6511c037",
+    "r4A": "cee4212522e60b78e86598d0536655274e0c3aae3c055fe4accb2bf534435303",
+    "r4B": "7085aff6892c9139248264518815249512c46b247b128b11873a40e0bccb8699",
+    "r4C": "ae8c9adaee847ccf6af62bdaa51fb31b3df41fb007a8e5f7dc3748bbb0cb7134"
+  },
+  "evidence": {
+    "model": "jev-1.14.0",
+    "usage": {
+      "input_tokens": 10427,
+      "output_tokens": 180
+    },
+    "requestId": "req_01a277bbb32b73af9f8ee2f48e8e9a4b",
+    "answers": {
+      "row1": {
+        "type": "choice",
+        "choice": "A",
+        "confidence": 0.98,
+        "probabilities": {
+          "A": 0.99,
+          "B": 0,
+          "C": 0.01
+        }
+      },
+      "row2": {
+        "type": "choice",
+        "choice": "A",
+        "confidence": 1,
+        "probabilities": {
+          "A": 1,
+          "B": 0,
+          "C": 0
+        }
+      },
+      "row3": {
+        "type": "choice",
+        "choice": "B",
+        "confidence": 0.98,
+        "probabilities": {
+          "A": 0,
+          "B": 0.99,
+          "C": 0.01
+        }
+      },
+      "row4": {
+        "type": "choice",
+        "choice": "A",
+        "confidence": 1,
+        "probabilities": {
+          "A": 1,
+          "B": 0,
+          "C": 0
+        }
+      },
+      "where": {
+        "type": "box",
+        "box": {
+          "top": 0.71,
+          "bottom": 0.96,
+          "left": 0.41,
+          "right": 0.58
+        },
+        "confidence": 0.86
+      },
+      "present": {
+        "type": "noul",
+        "noul": 0.76
+      }
+    }
+  },
+  "reading": {
+    "rows": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "spatial": 1,
+    "present": true
+  },
+  "check": {
+    "first": 1,
+    "best": 0.9064263504596725,
+    "runnerUp": 0.4563234164692767,
+    "present": true
+  },
+  "result": {
+    "id": 1,
+    "word": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "corrected": null
+  },
+  "location": {
+    "x": 1176,
+    "y": 599,
+    "w": 21,
+    "h": 30
+  }
+}

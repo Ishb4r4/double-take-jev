@@ -1,0 +1,34 @@
+{
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@typesafe-ai/sdk": "^0.7.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "fontkit": "3.0.0",
+    "sharp": "^0.35.6",
+    "three": "0.187.0"
+  },
+  "scripts": {
+    "demo": "node hunt.mjs --local",
+    "start": "node --env-file-if-exists=.env hunt.mjs",
+    "verify": "node hunt.mjs --verify",
+    "test": "node --test test/*.test.mjs",
+    "build": "node hunt.mjs --local --seed 901 --out example",
+    "preview": "node scripts/serve.mjs",
+    "movie": "node studio/render.mjs",
+    "test:ui": "node scripts/ui.mjs",
+    "bench": "node scripts/bench.mjs",
+    "format": "prettier --write --print-width 110 hunt.mjs \"src/*\" \"test/*\" \"web/*\" \"studio/*\" \"scripts/*\""
+  },
+  "name": "double-take",
+  "version": "2.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.3"
+  }
+}

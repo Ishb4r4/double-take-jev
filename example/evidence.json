@@ -1,0 +1,64 @@
+{
+  "model": "jev-1.14.0",
+  "usage": {
+    "input_tokens": 10427,
+    "output_tokens": 180
+  },
+  "requestId": "req_01a277bbb32b73af9f8ee2f48e8e9a4b",
+  "answers": {
+    "row1": {
+      "type": "choice",
+      "choice": "A",
+      "confidence": 0.98,
+      "probabilities": {
+        "A": 0.99,
+        "B": 0,
+        "C": 0.01
+      }
+    },
+    "row2": {
+      "type": "choice",
+      "choice": "A",
+      "confidence": 1,
+      "probabilities": {
+        "A": 1,
+        "B": 0,
+        "C": 0
+      }
+    },
+    "row3": {
+      "type": "choice",
+      "choice": "B",
+      "confidence": 0.98,
+      "probabilities": {
+        "A": 0,
+        "B": 0.99,
+        "C": 0.01
+      }
+    },
+    "row4": {
+      "type": "choice",
+      "choice": "A",
+      "confidence": 1,
+      "probabilities": {
+        "A": 1,
+        "B": 0,
+        "C": 0
+      }
+    },
+    "where": {
+      "type": "box",
+      "box": {
+        "top": 0.71,
+        "bottom": 0.96,
+        "left": 0.41,
+        "right": 0.58
+      },
+      "confidence": 0.86
+    },
+    "present": {
+      "type": "noul",
+      "noul": 0.76
+    }
+  }
+}

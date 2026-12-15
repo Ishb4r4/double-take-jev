@@ -1,0 +1,64 @@
+{
+  "mode": "jev",
+  "seed": 2368404664,
+  "input": {
+    "width": 1671,
+    "height": 941,
+    "puzzle": "2b374ae7a68eebcf6bbe798e197581b2d5b959a2c551b59e192a7306f60dc56b",
+    "reference": "fcb8f554778c45ff62b97ca05df643588b39c8c66913736b7fe3485cedd96180"
+  },
+  "usesJev": true,
+  "plan": {
+    "model": "jev-preview",
+    "state": {
+      "target": "plates/target.png",
+      "atlas": "plates/atlas.png"
+    },
+    "questions": {
+      "row1": {
+        "type": "choice",
+        "instructions": "Which of the three strips contains the exact symbol in `target`? Match its angular outline and the small cube inside it. Ignore size and blur.",
+        "criteria": {
+          "A": "plates/r1A.png",
+          "B": "plates/r1B.png",
+          "C": "plates/r1C.png"
+        }
+      },
+      "row2": {
+        "type": "choice",
+        "instructions": "Which of the three strips contains the exact symbol in `target`? Match its angular outline and the small cube inside it. Ignore size and blur.",
+        "criteria": {
+          "A": "plates/r2A.png",
+          "B": "plates/r2B.png",
+          "C": "plates/r2C.png"
+        }
+      },
+      "row3": {
+        "type": "choice",
+        "instructions": "Which of the three strips contains the exact symbol in `target`? Match its angular outline and the small cube inside it. Ignore size and blur.",
+        "criteria": {
+          "A": "plates/r3A.png",
+          "B": "plates/r3B.png",
+          "C": "plates/r3C.png"
+        }
+      },
+      "row4": {
+        "type": "choice",
+        "instructions": "Which of the three strips contains the exact symbol in `target`? Match its angular outline and the small cube inside it. Ignore size and blur.",
+        "criteria": {
+          "A": "plates/r4A.png",
+          "B": "plates/r4B.png",
+          "C": "plates/r4C.png"
+        }
+      },
+      "where": {
+        "type": "box",
+        "instructions": "The single pink symbol in `atlas` that matches `target`, two angular interlocking links around a small cube. Bound only that symbol."
+      },
+      "present": {
+        "type": "noul",
+        "instructions": "Does the 3 × 3 image `atlas` include the symbol shown in `target`? A different pink geometric symbol is not a match."
+      }
+    }
+  }
+}
