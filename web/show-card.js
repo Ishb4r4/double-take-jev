@@ -5,7 +5,7 @@ import { recap } from "../src/stage.mjs";
 import { labels } from "../src/code.mjs";
 import { two } from "./record.js";
 
-export function passCard(s, words, grades, mode, slug, title) {
+export function passCard(s, words, grades, mode, slug, title, perfect) {
   const { report, tr } = s;
   const { points, hits } = recap(grades);
   const c = document.createElement("canvas");
@@ -14,7 +14,7 @@ export function passCard(s, words, grades, mode, slug, title) {
   const draw = printCard(c, {
     tracks: words,
     seed: report.seed,
-    target: report.reading.rows,
+    target: report.result.word,
     pt: tr(true, false),
     live: s.live,
   });
@@ -95,7 +95,16 @@ export function passCard(s, words, grades, mode, slug, title) {
       325,
       true,
     );
-    paint(tr("Você consegue me superar?", "Can you beat my score?"), 65, 288, 46, pink, 625);
+    paint(
+      perfect
+        ? tr("Você consegue empatar?", "Can you match my score?")
+        : tr("Você consegue me superar?", "Can you beat my score?"),
+      65,
+      288,
+      46,
+      pink,
+      625,
+    );
     if (b.naturalWidth) {
       const holder = document.createElement("canvas");
       holder.width = holder.height = 416;
@@ -110,7 +119,7 @@ export function passCard(s, words, grades, mode, slug, title) {
       g.drawImage(holder, 684, -12, 404, 404);
     }
     paint(tr("BASE", "BASS"), 68, bandY, 23, "#dfd6e8", 91, true);
-    report.reading.rows.forEach((n, i) => paint(labels[n], ...bassXY(i), 51, ink[n], 55, false, "center"));
+    report.result.word.forEach((n, i) => paint(labels[n], ...bassXY(i), 51, ink[n], 55, false, "center"));
     notches(slug, mode).forEach((v, i) => box(bandX(i) - 15, bandY - 21, 30, 42, 7, ink[v]));
     grades.forEach((grade, i) => {
       const [x, Y] = xy(i),
@@ -163,9 +172,13 @@ export function passCard(s, words, grades, mode, slug, title) {
       "center",
     );
   }
-  b.onload = stamp;
+  b.onload = () => {
+    if (c.isConnected) stamp();
+  };
   b.src = s.packet.coach;
   stamp();
-  document.fonts.ready.then(stamp);
+  document.fonts.ready.then(() => {
+    if (c.isConnected) stamp();
+  });
   return c;
 }

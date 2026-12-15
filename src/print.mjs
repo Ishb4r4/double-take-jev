@@ -33,7 +33,7 @@ export function readScore(rgba, width, height) {
       let hits = 0;
       for (let j = -8; j < 10; j += 4) {
         const k = sample(x + j, spine - delta);
-        if (rgba[k + 2] > 120 && rgba[k + 2] - rgba[k + 1] > 17 && rgba[k] > 88) hits++;
+        if (rgba[k + 3] >= 128 && rgba[k + 2] > 120 && rgba[k + 2] - rgba[k + 1] > 17 && rgba[k] > 88) hits++;
       }
       if (hits > 2) top = delta;
     }
@@ -50,23 +50,25 @@ export function readScore(rgba, width, height) {
         const r = rgba[k],
           g = rgba[k + 1],
           b = rgba[k + 2];
-        if (Math.max(r, g, b) < 79) continue;
+        if (rgba[k + 3] < 128 || Math.max(r, g, b) < 79) continue;
         const scores = [r - g, Math.min(b - r, g - r + 18), Math.min(g - b, r - b + 16)];
         for (let a = 0; a < 3; a++) weights[a] += Math.max(0, scores[a] - 12);
       }
     const [a, b] = [0, 1, 2].sort((l, r) => weights[r] - weights[l]);
-    if (weights[a] < 875 || weights[a] < 3 * weights[b]) throw Error("Unclear letter");
+    if (weights[a] < 875) return null;
+    if (weights[a] < 3 * weights[b]) return NaN;
     return a;
   }
-  let bass = null;
-  try {
-    bass = Array.from({ length: 4 }, (_, i) => pitch(...bassXY(i)));
-  } catch {
-    /* Legacy score without a color target. */
-  }
+  // Only a wholly unprinted target can be a legacy card. An erased or
+  // ambiguous letter on a modern card must not unlock a visual-only win.
+  const target = Array.from({ length: 4 }, (_, i) => pitch(...bassXY(i)));
+  const bass = target.every((v) => v === null) ? null : target;
+  if (bass && !bass.every(Number.isInteger))
+    throw Object.assign(Error("Conflicting or incomplete printed target"), { code: "CONFLICT" });
   return Array.from({ length: 9 }, (_, i) => {
     const [x, y] = xy(i);
     const word = Array.from({ length: 4 }, (_, j) => pitch(x + pitchX(j), y + pitchY));
+    if (!word.every(Number.isInteger)) throw Error("Unclear letter");
     return { word, seed, bass, pitches: [...notes], start: 0 };
   });
 }

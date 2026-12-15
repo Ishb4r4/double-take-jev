@@ -6,16 +6,20 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { readWav, listen } from "../src/listen.mjs";
-import { locate, checkPixels } from "../src/blind.mjs";
-import { components, rank } from "../src/optics.mjs";
+import { scan, locateTracks, checkPixels } from "../src/blind.mjs";
+import { hearPerformance, isEncore } from "../src/short.mjs";
+import { hearSuite, suiteSeconds } from "../src/suite.mjs";
+import { hearBeat } from "../src/beat.mjs";
+import { cutLineup } from "../src/duet.mjs";
+import { locateCut } from "../src/trace.mjs";
 import { reference } from "../src/optics.mjs";
 import { labels } from "../src/code.mjs";
-const word = (ns) => ns.map((n) => labels[n]).join("");
+const word = (ns) => ns.map((n) => (n === null ? "–" : labels[n])).join("");
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     image: { type: "string", default: "puzzle.jpg" },
-    reference: { type: "string", default: "ref.png" },
+    reference: { type: "string" },
     baseline: { type: "string" },
     bare: { type: "boolean", default: false },
   },
@@ -61,9 +65,21 @@ async function samples(path) {
 }
 try {
   if (positionals.length !== 1)
-    throw Error("Usage: npm run listen -- clip.wav [--image board.jpg] [--baseline puzzle.jpg] [--bare]");
+    throw Error(
+      "Usage: npm run listen -- clip.wav [--image board.jpg] [--baseline puzzle.jpg] [--bare | --reference ref.png]",
+    );
   const { pcm, hz } = await samples(positionals[0]);
-  const tracks = listen(pcm, hz, true);
+  let cut, tracks, suite;
+  if (Math.abs(pcm.length / hz - suiteSeconds) < 0.51) {
+    suite = hearSuite(pcm, hz);
+  } else
+    try {
+      cut = hearPerformance(pcm, hz);
+    } catch (e) {
+      if (isEncore(pcm, hz) || e.message === "Too few intact beats") throw e;
+      // The older one-note and album format has a distinct audible pickup.
+      tracks = listen(pcm, hz, true);
+    }
   const { data, info } = await sharp(values.image, { limitInputPixels: 4_000_000 })
     .removeAlpha()
     .toColourspace("srgb")
@@ -78,64 +94,125 @@ try {
       .extractChannel(0)
       .raw()
       .toBuffer({ resolveWithObject: true });
-    baseline = rank(components(base.data, base.info.width, base.info.height));
+    baseline = scan(base.data, base.info.width, base.info.height).icons;
     console.log("Matching the nine original shapes against another board.");
   }
-  const found = locate(data, info.width, info.height, tracks, baseline);
-  if (found.alignment) {
-    const proposal = found.suggested || found.candidates[0];
-    if (!found.alignment[proposal.id]?.reliable) throw Error("Could not match a unique source shape.");
+  const board = scan(data, info.width, info.height, baseline);
+  // All four suggestions are independently derived before the first
+  // optional image check. A veto must never supply another scene's answer.
+  const scenes = suite ?? [cut];
+  const readings = scenes.map((item) => (item ? locateCut(board, item) : locateTracks(board, tracks)));
+  let mark;
+  for (const [i, reading] of readings.entries()) {
+    if (suite) console.log("\nTake", i + 1, "of", suite.length);
+    await report(reading, scenes[i]);
   }
-  console.log("Chimes → shuffle", found.seed, "·", found.count, "components → 9 finalists");
-  for (const c of found.candidates) {
-    console.log(
-      "Track",
-      c.at + 1,
-      word(c.heard),
-      "→",
-      word(c.word),
-      "· symbol",
-      c.id + 1,
-      "·",
-      c.corrected === null ? "exact" : "repaired beat " + (c.corrected + 1),
-      "· top left",
-      c.x,
-      c.y,
-      "· size",
-      c.w,
-      c.h,
-    );
-  }
-  if (found.suggested) {
-    const c = found.suggested;
-    console.log(
-      "Low line",
-      word(found.bass),
-      "→ track",
-      c.at + 1,
-      "at",
-      c.x,
-      c.y,
-      "before a reference is read",
-    );
-  }
-  if (values.bare) {
-    console.log(
-      "Unverified. Every four-note word has a nearest symbol. At most one altered note is assumed.",
-    );
-  } else {
-    const ref = await sharp(values.reference, { limitInputPixels: 4_000_000 })
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const accepted = checkPixels(
-      data,
-      info.width,
-      reference(ref.data, ref.info.width, ref.info.height),
-      found,
-    );
-    if (!accepted) throw Error("Vetoed. The reference check does not confirm a unique match.");
-    console.log("Reference agrees with track", accepted.at + 1, "at", accepted.x, accepted.y);
+  async function report(found, cut) {
+    const proposal = found.suggested ?? (found.candidates.length === 1 ? found.candidates[0] : null);
+    const photoOnly = !cut && !proposal;
+    const abstain = suite ? "No pixel check for this take." : "Reference not read.";
+    if (found.alignment && proposal && !found.alignment[proposal.id]?.reliable) {
+      if (suite) return console.log("Uncertain location. No decision.", abstain);
+      throw Error("Could not match a unique source shape.");
+    }
+    console.log("Chimes → shuffle", found.seed, "·", found.count, "components → 9 finalists");
+    if (cut?.hard)
+      console.log(
+        "Hard mute ·",
+        cut.word.filter((x) => x !== null).length * 8,
+        "of 32 chimes, including parity",
+      );
+    if (cut?.parts) {
+      console.log(
+        "Duet · solo 1",
+        word(cut.parts[0]),
+        "· solo 2",
+        word(cut.parts[1]),
+        "· combined",
+        word(cut.word),
+      );
+      if (cut.rhythm) console.log("Drum pattern", cut.rhythm, "· verified in both halves");
+    } else if (cut && !cut.hard && !suite) {
+      const pattern = hearBeat(pcm, hz);
+      if (pattern) console.log("Drum pattern", pattern, "· optional, ignored by the solver");
+    }
+    if (cut) console.log("Cut Two", word(cut.word), "· exact candidates", found.candidates.length);
+    const ballot = cut && found.candidates.length === 3;
+    const options = ballot ? cutLineup(found.seed, cut.word, found.candidates) : found.candidates;
+    for (const [position, c] of options.entries()) {
+      if (cut) {
+        const label = ballot ? labels[position] + " · Symbol" : "Symbol";
+        if (found.alignment && !found.alignment[c.id]?.reliable) {
+          console.log(label, c.id + 1, "· location uncertain");
+          continue;
+        }
+        console.log(label, c.id + 1, "· top left", c.x, c.y, "· size", c.w, c.h);
+        continue;
+      }
+      console.log(
+        "Track",
+        c.at + 1,
+        word(c.heard),
+        "→",
+        word(c.word),
+        "· symbol",
+        c.id + 1,
+        "·",
+        c.corrected === null ? "exact" : "repaired beat " + (c.corrected + 1),
+        "· top left",
+        c.x,
+        c.y,
+        "· size",
+        c.w,
+        c.h,
+      );
+    }
+    if (cut && !found.candidates.length) {
+      const message = "Contradiction. No symbol fits all the notes. " + abstain;
+      if (suite) return console.log(message);
+      throw Error(message);
+    }
+    if (cut && proposal) console.log("One proposal at", proposal.x, proposal.y, "before the reference check");
+    if (photoOnly) console.log("No reliable bass line. No audio proposal. Any check uses the photo alone.");
+    if (found.bass && found.suggested) {
+      const c = found.suggested;
+      console.log(
+        "Low line",
+        word(found.bass),
+        "→ track",
+        c.at + 1,
+        "at",
+        c.x,
+        c.y,
+        "before a reference is read",
+      );
+    }
+    if (cut && !proposal) {
+      console.log("Ambiguous. No decision.", abstain);
+    } else if (cut && (values.bare || !values.reference)) {
+      console.log("Unverified. Use --reference ref.png to check this one crop.");
+    } else if (values.bare) {
+      console.log(
+        "Unverified. Every four-note word has a nearest symbol. At most one altered note is assumed.",
+      );
+    } else {
+      if (!mark) {
+        const ref = await sharp(values.reference ?? "ref.png", { limitInputPixels: 4_000_000 })
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        mark = reference(ref.data, ref.info.width, ref.info.height);
+      }
+      const accepted = checkPixels(data, info.width, mark, found);
+      if (!accepted) {
+        const message = "Vetoed. The reference check does not confirm a unique match.";
+        if (suite) return console.log(message);
+        throw Error(message);
+      }
+      if (cut) console.log("Reference agrees with symbol", accepted.id + 1, "at", accepted.x, accepted.y);
+      else if (photoOnly) console.log("Photo only. Reference found a match at", accepted.x, accepted.y);
+      else console.log("Reference agrees with track", accepted.at + 1, "at", accepted.x, accepted.y);
+    }
   }
 } catch (e) {
   console.error(

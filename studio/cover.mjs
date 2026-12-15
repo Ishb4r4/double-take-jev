@@ -1,5 +1,6 @@
 // Render an original Biti publicity poster + social preview using the
 // locally bundled character, the scanned glyphs and the actual Jev rows.
+import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -12,11 +13,26 @@ const browser = await chromium.launch({
 const html = await readFile("example/Double-Take.html", "utf8");
 const { report, coach, puzzle } = JSON.parse(html.match(/id="packet">([^<]+)/)[1]);
 await mkdir(dest, { recursive: true });
+const bundle = await build({
+  stdin: {
+    contents: `export {drawCutKeys,drawBars} from "./src/print-cut.mjs";
+export {drawBeat} from "./src/beat-print.mjs";export {sleeve} from "./src/banner.mjs";
+export {receive} from "./web/receive.js";`,
+    resolveDir: process.cwd(),
+  },
+  format: "iife",
+  globalName: "Score",
+  target: "es2022",
+  bundle: true,
+  write: false,
+});
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await page.setContent(html.split("</head>")[0] + "</head><body><canvas/></body>");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
   for (const [wide, lang, file] of [
     [true, "en", "cover.jpg"],
+    [true, "pt", "Capa-PT.jpg"],
     [false, "en", "Capa-EN.png"],
     [false, "pt", "Capa-PT.png"],
   ]) {
@@ -145,15 +161,29 @@ try {
         g.lineWidth = 2;
         g.stroke();
         if (wide) {
-          logo(67, 83, 1.07);
-          name("JEV EDITION", 535, 85, 20, 185, lime, "right", true);
-          name("Can you hear", 61, 225, 103, 505);
-          name("the logo?", 61, 327, 122, 499, pink);
-          notes(67, 462, 87);
-          const { x, y, w, h } = report.location;
-          g.imageSmoothingEnabled = false;
-          g.drawImage(board, x - 2, y - 2, w + 4, h + 4, 444, 412, 72, 98);
-          name("9 RECORDS    /    ONE WRONG NOTE", 68, 556, 21, 486, "#eedbec", "left", true);
+          logo(66, 65, 1);
+          name("JEV × TYPESAFE", 539, 68, 18, 205, lime, "right", true);
+          name(tx("Can you hear", "Dá pra ouvir"), 60, 161, 99, 494);
+          name(tx("the logo?", "o logo?"), 60, 248, 106, 484, pink);
+          const { left, top, scale } = Score.sleeve;
+          const word = report.reading.rows.map((n, i) => (i === 2 ? n : null));
+          g.save();
+          g.translate(left, top);
+          g.scale(scale, scale);
+          Score.drawCutKeys(g, word);
+          Score.drawBeat(g, "10110010");
+          Score.drawBars(g, word, report.seed);
+          g.restore();
+          name(
+            tx("HEAR THIS IMAGE   /   OPEN IN REMIX", "OUÇA ESTA IMAGEM   /   ABRA NO REMIX"),
+            305,
+            580,
+            21,
+            500,
+            "#eedbec",
+            "center",
+            true,
+          );
         } else {
           logo(64, 77, 1.1);
           name("JEV  /  TYPESAFE AI", 1010, 76, 26, 435, lime, "right", true);
@@ -171,11 +201,23 @@ try {
             true,
           );
         }
-        return canvas.toDataURL(wide ? "image/jpeg" : "image/png", 0.925).split(",")[1];
+        return canvas.toDataURL(wide ? "image/jpeg" : "image/png", 0.86).split(",")[1];
       },
       { wide, lang, report, coach, puzzle },
     );
     const buffer = Buffer.from(bytes, "base64");
+    if (wide) {
+      const got = await page.evaluate(async (base64) => {
+        const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const result = await Score.receive(new Blob([data], { type: "image/jpeg" }), { cuts: true });
+        return [result.cut.word, result.cut.seed, result.rhythm];
+      }, bytes);
+      if (
+        JSON.stringify(got) !==
+        JSON.stringify([report.reading.rows.map((n, i) => (i === 2 ? n : null)), report.seed, "10110010"])
+      )
+        throw Error("Cover could not be played");
+    }
     await writeFile(join(dest, file), buffer);
     console.log(file, buffer.length);
   }

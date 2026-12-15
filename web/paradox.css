@@ -1,0 +1,517 @@
+/* Nine instruments, one surviving beat. */
+.dialog-content.paradox {
+  width: min(94vw, 780px);
+  background:
+    radial-gradient(ellipse at 5% 0, #82214c48, transparent 52%),
+    radial-gradient(ellipse at 94% 85%, #21779625, transparent 42%), #100d17;
+}
+.paradox .modal-body {
+  padding: clamp(20px, 3.6vw, 38px);
+}
+.paradox .eyebrow {
+  margin: 0 0 18px;
+  color: #f4cde5;
+}
+.paradox h2 {
+  font-size: clamp(31px, 5.6vw, 55px);
+  margin: 0 0 10px;
+  line-height: 1.04;
+}
+.paradox em {
+  white-space: nowrap;
+}
+.paradox .px-lead {
+  font-size: clamp(15px, 2vw, 18px);
+  color: #e2dae5;
+  line-height: 1.3;
+}
+.px-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 0.99fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(15px, 3.3vw, 34px);
+  margin: 24px 0;
+}
+.px-grid {
+  display: grid;
+  gap: 9px;
+}
+.px-grid > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  --color: #ff71b3;
+}
+.px-grid > div:nth-child(2) {
+  --color: #72ddff;
+}
+.px-grid > div:nth-child(3) {
+  --color: #ddb3ff;
+}
+.px-tile {
+  display: flex;
+  isolation: isolate;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  width: 100%;
+  aspect-ratio: 1.08;
+  border: 1px solid color-mix(in srgb, var(--color) 32%, #160818);
+  border-radius: clamp(10px, 1.5vw, 17px);
+  background: linear-gradient(158deg, color-mix(in srgb, var(--color) 13%, #140b18), #120e18);
+  box-shadow:
+    inset 0 1px 1px #ffffff12,
+    0 4px 6px #05020755;
+  touch-action: manipulation;
+}
+.px-tile:before {
+  content: "";
+  position: absolute;
+  top: 7%;
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #080611 0 76%, #0000 78%),
+    repeating-radial-gradient(circle closest-side, #fff2 0 1%, #0a0610 4% 5%),
+    conic-gradient(from -22deg, #211226, var(--color), #180e1c, #23132c, var(--color), #2a182c);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color) 50%, transparent),
+    0 4px 11px #09041091;
+}
+.px-tile canvas {
+  position: absolute;
+  inset: 17% 30% auto;
+  width: 40%;
+  height: 40%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+}
+.px-tile i {
+  position: absolute;
+  top: 6%;
+  left: 6%;
+  font: 500 clamp(10px, 0.95vw, 12px) var(--mono);
+  color: var(--color);
+}
+.px-tile span {
+  position: absolute;
+  bottom: 4%;
+  color: #d4cbd9;
+  font: 500 clamp(13px, 1.9vw, 18px)/1.25 var(--mono);
+  letter-spacing: 0.09em;
+  text-indent: 0.1em;
+}
+.px-tile b {
+  color: var(--lime);
+  font-weight: 500;
+}
+.px-tile[aria-pressed="true"] {
+  border-color: var(--color);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--color) 30%, #140b18), #180e19);
+  box-shadow:
+    0 0 0 1px var(--color),
+    0 0 24px color-mix(in srgb, var(--color) 15%, transparent);
+}
+.px-tile[aria-pressed="true"]:after {
+  content: "✓";
+  position: absolute;
+  right: 8%;
+  top: 7%;
+  color: var(--color);
+}
+.px-tile:focus-visible {
+  outline-offset: 2px;
+  outline-color: #fff;
+}
+@media (hover: hover) {
+  .px-tile:hover {
+    border-color: var(--color);
+  }
+  .px-controls button:hover,
+  .px-pack:hover {
+    filter: brightness(1.14);
+  }
+}
+.px-mix {
+  display: grid;
+  gap: clamp(14px, 2vw, 24px);
+  min-width: 0;
+}
+.px-choice {
+  font: 500 clamp(13px, 1.7vw, 17px)/1.35 var(--mono);
+  color: #f8e1f0;
+  text-align: center;
+}
+.px-player {
+  --color: #ff6aac;
+}
+.px-player:last-child {
+  --color: var(--lime);
+}
+.px-wave {
+  position: relative;
+  isolation: isolate;
+}
+.px-wave canvas {
+  display: block;
+  width: 100%;
+  height: clamp(40px, 6.3vw, 60px);
+}
+.px-wave i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 6px #fff;
+}
+.px-controls {
+  display: flex;
+  gap: 7px;
+  margin-top: 10px;
+}
+.px-controls button,
+.px-pack {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 50px;
+  gap: 0.4em;
+  font-size: clamp(15px, 1.8vw, 17px);
+  font-weight: 610;
+  letter-spacing: -0.015em;
+  background: var(--color);
+  color: #140b18;
+}
+.px-controls [data-px-save] {
+  flex: none;
+  min-width: 46px;
+  padding: 0 0.85em;
+  border: 1px solid #fff3;
+  background: #ffffff07;
+  color: #f5e6f2;
+  font-size: 15px;
+}
+.px-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #caff740d;
+  border: 1px solid #d0ff8335;
+  border-radius: 18px;
+  padding: 14px 18px;
+  color: var(--lime);
+  font-size: clamp(15px, 2.2vw, 20px);
+}
+.px-check strong {
+  letter-spacing: -0.015em;
+  font-weight: 635;
+}
+.px-check span {
+  margin-left: auto;
+  text-align: right;
+  font: 500 clamp(12px, 1.65vw, 15px) var(--mono);
+}
+.paradox .px-source {
+  margin-top: 13px;
+}
+.paradox details {
+  margin-top: 7px;
+  padding: 6px 0;
+}
+.paradox summary svg {
+  transform: rotate(90deg);
+}
+.paradox details[open] summary svg {
+  transform: rotate(-90deg);
+}
+.paradox summary {
+  color: #ff8dc4;
+  cursor: pointer;
+  padding: 9px 0;
+  font-weight: 550;
+}
+.paradox details p + p {
+  margin: 9px 0 14px;
+}
+.px-pack {
+  color: #fff5fb;
+  border: 1px solid #fff4;
+  padding: 0 1.25em;
+  background: #ffffff07;
+}
+@media (max-width: 660px) {
+  .px-tile i {
+    font-size: 9px;
+  }
+  .px-grid,
+  .px-grid > div {
+    gap: 7px;
+  }
+  .px-controls [data-px-save] span {
+    display: none;
+  }
+  .px-controls [data-px-save] {
+    padding: 0;
+    min-width: 44px;
+  }
+  .px-tile span {
+    font-size: 13px;
+  }
+  .px-mix {
+    gap: 12px;
+  }
+  .px-wave canvas {
+    height: 35px;
+  }
+  .px-controls {
+    margin-top: 6px;
+  }
+  .px-controls button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 540px) {
+  .dialog-content.paradox {
+    width: min(95vw, 470px);
+  }
+  .paradox .modal-body {
+    padding: 21px 18px 12px;
+  }
+  .paradox .eyebrow {
+    margin-bottom: 17px;
+  }
+  .paradox h2 {
+    font-size: clamp(26px, 7.4vw, 34px);
+  }
+  .px-demo {
+    display: block;
+    margin: 16px 0;
+  }
+  .px-grid {
+    max-width: min(100%, 36svh);
+    margin: auto;
+    gap: 6px;
+  }
+  .px-grid > div {
+    gap: 6px;
+  }
+  .px-tile {
+    aspect-ratio: 1.28;
+  }
+  .px-tile:before {
+    width: 50%;
+    top: 6%;
+  }
+  .px-tile canvas {
+    inset: 15% 32% auto;
+    width: 36%;
+    height: 45%;
+  }
+  .px-tile i {
+    font-size: 11px;
+  }
+  .px-tile span {
+    bottom: 1%;
+    font-size: 14px;
+  }
+  .px-tile[aria-pressed="true"]:after {
+    font-size: 12px;
+  }
+  .px-mix {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 13px;
+    margin-top: 12px;
+  }
+  .px-choice {
+    grid-column: span 2;
+    font-size: 13px;
+  }
+  .px-wave canvas {
+    height: 30px;
+  }
+  .px-controls {
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .px-controls button {
+    font-size: 14px;
+    gap: 0.2em;
+    letter-spacing: -0.03em;
+  }
+  .px-check {
+    padding: 11px 12px;
+    gap: 7px;
+    font-size: 15px;
+  }
+  .px-check span {
+    font:
+      500 12px/1.25 Tight,
+      sans-serif;
+  }
+  .paradox .px-source {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .paradox summary {
+    font-size: 15px;
+  }
+}
+@media (max-width: 384px) {
+  .paradox .modal-body {
+    padding: 18px 13px 10px;
+  }
+  .px-grid {
+    max-width: 239px;
+  }
+  .px-mix {
+    gap: 7px;
+  }
+  .px-controls button {
+    font-size: 13px;
+  }
+  .px-check {
+    padding: 9px 8px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .px-tile span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 540px) and (max-height: 715px) {
+  .paradox .eyebrow {
+    margin-bottom: 14px;
+  }
+  .paradox .px-lead {
+    font-size: 14px;
+  }
+  .px-grid {
+    max-width: 213px;
+  }
+  .px-tile span {
+    font-size: 12px;
+  }
+  .px-tile i {
+    font-size: 10px;
+  }
+  .px-demo {
+    margin: 10px 0;
+  }
+}
+@media (max-height: 540px) and (min-width: 541px) {
+  .paradox .modal-body {
+    padding: 14px 20px;
+  }
+  .paradox .eyebrow {
+    display: none;
+  }
+  .paradox h2 {
+    font-size: 27px;
+    margin: 0 42px 4px 0;
+  }
+  .paradox .px-lead {
+    font-size: 14px;
+    margin-right: 32px;
+  }
+  .px-demo {
+    margin: 12px auto;
+    max-width: 605px;
+    grid-template-columns: 1fr 1.1fr;
+  }
+  .px-grid {
+    width: min(100%, 67svh);
+    gap: 6px;
+    margin: auto;
+  }
+  .px-grid > div {
+    gap: 6px;
+  }
+  .px-tile {
+    aspect-ratio: 1.28;
+  }
+  .px-tile:before {
+    width: 50%;
+    top: 6%;
+  }
+  .px-tile canvas {
+    inset: 15% 32% auto;
+    width: 36%;
+    height: 45%;
+  }
+  .px-tile span {
+    bottom: 2%;
+    font-size: 12px;
+  }
+  .px-controls {
+    margin-top: 4px;
+  }
+  .px-controls button {
+    min-height: 39px;
+  }
+  .px-wave canvas {
+    height: 29px;
+  }
+  .px-mix {
+    gap: 7px;
+  }
+  .px-check {
+    padding: 8px 14px;
+  }
+}
+
+.paradox [data-px-play]:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .px-playing .px-tile[aria-pressed="true"]:before {
+    animation: px-spin 2.4s linear infinite;
+  }
+}
+@keyframes px-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (min-width: 661px) and (min-height: 541px) and (max-height: 830px) {
+  .paradox .modal-body {
+    padding: 27px 32px 16px;
+  }
+  .paradox .eyebrow {
+    margin-bottom: 12px;
+  }
+  .paradox h2 {
+    font-size: 45px;
+  }
+  .px-demo {
+    margin: 17px 0;
+  }
+  .px-check {
+    padding: 11px 16px;
+  }
+}
+@media (max-width: 385px) {
+  .px-controls [data-px-play] span:first-of-type {
+    display: none;
+  }
+  .px-controls [data-px-play] span:last-of-type {
+    text-transform: capitalize;
+  }
+}
+@media (min-width: 541px) and (max-height: 340px) {
+  .px-demo {
+    margin: 7px auto;
+  }
+  .px-controls button {
+    min-height: 35px;
+  }
+  .px-check {
+    padding: 5px 14px;
+  }
+  .px-wave canvas {
+    height: 24px;
+  }
+}

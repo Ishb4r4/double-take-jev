@@ -1,6 +1,8 @@
-import { albumPCM, mono, movement } from "../src/flight.mjs";
+import { prepareShow } from "./show-render.js";
+import { bridge } from "./bridge.js";
+import { coordinates, paintCrop } from "./lens.js";
 import { labels } from "../src/code.mjs";
-import { waveFile, rate, voice, beat, pickup, pluck } from "../src/music.mjs";
+import { compose, rate, voice, beat, pickup, pluck } from "../src/music.mjs";
 import { recover } from "../src/remix.mjs";
 import { hiddenAlbum } from "../src/records.mjs";
 import { colors, two } from "./record.js";
@@ -12,8 +14,95 @@ export function dig(main, s, backup) {
   const { report, tr, btn, icon, live, audio } = s;
   const tracks = backup?.album ?? hiddenAlbum(report, report.seed ^ 9);
   const fromAudio = backup?.fromAudio,
-    fromCard = backup?.fromCard;
-  const pieces = glass(s.photo, report.candidates);
+    fromCard = backup?.fromCard,
+    pictureOnly = !!backup?.pictureOnly,
+    noBass = !!backup?.noBass;
+  let pieces = glass(s.photo, report.candidates);
+  const ghost = backup?.ghost,
+    ghostMode = backup?.ghostMode;
+  let closed = false,
+    reader,
+    albumView,
+    found,
+    wav,
+    stopPress,
+    warning,
+    pressed,
+    settle;
+  const prepared = new Promise((resolve) => {
+    settle = resolve;
+  });
+  const waitLabel = tr("Gerando…", "Mixing…");
+  function press() {
+    if (closed || pressed) return;
+    pressed = true;
+    const done = (bytes) => {
+      if (closed) return;
+      wav = bytes ?? null;
+      settle(wav);
+      const button = q("[data-do=dig-save]");
+      if (button) {
+        button.disabled = !wav;
+        button.innerHTML = icon("save") + (wav ? tr("Salvar WAV", "Save WAV") : tr("Sem WAV", "No WAV"));
+      }
+    };
+    stopPress = prepareShow(
+      {
+        program: tracks.map((raw) => ({ raw })),
+        seed: report.seed,
+        bass: report.result.word,
+        mode: "export",
+        from: 0,
+      },
+      ({ wav }) => {
+        if (wav) done(wav);
+      },
+      () => done(null),
+    );
+  }
+  const inspect = () => {
+    if (!albumView) {
+      press();
+      reader = bridge(s.photo);
+      albumView = Promise.all([prepared, reader.ready()])
+        .then(([bytes]) => (bytes && !closed ? reader.read(bytes) : null))
+        .then((view) => {
+          if (
+            !view ||
+            closed ||
+            !view.suggested ||
+            view.kind !== "album" ||
+            view.suggested.at !== pick ||
+            !view.candidates.every((c, i) => spell(c.heard) === spell(tracks[i]))
+          )
+            return null;
+          return view;
+        })
+        .catch(() => null);
+    }
+    return albumView;
+  };
+  function displaySignal() {
+    if (closed || !won) return;
+    const c = found?.suggested;
+    const info = q(".dg-copy .mx-caption");
+    const stamp = q(".dg-stamp");
+    if (c && info) {
+      info.textContent =
+        tr("O WAV desta partida aponta para ", "This round’s WAV points to ") +
+        coordinates(c) +
+        tr(". Confira o recorte.", ". Check the crop.");
+      if (stamp) {
+        paintCrop(stamp.querySelector("canvas"), s.photo, c);
+        stamp.hidden = false;
+      }
+    } else if (found === null && info) {
+      info.textContent = tr(
+        "Você acertou a faixa. Não consegui verificar o WAV.",
+        "You found the track. The WAV could not be verified.",
+      );
+    }
+  }
   let tries = backup?.tries ?? [],
     pick = backup?.pick ?? -1,
     won = Boolean(backup?.won),
@@ -57,6 +146,7 @@ export function dig(main, s, backup) {
   }
   function stop() {
     clearTimeout(timer);
+    clearTimeout(warning);
     audio.stop();
     cancelAnimationFrame(frame);
     if (active === -3 && won && q(".dg-target")) {
@@ -68,19 +158,35 @@ export function dig(main, s, backup) {
     main.querySelectorAll(".dg-audible").forEach((b) => b.classList.remove("dg-audible"));
     active = -1;
   }
+  function monitor(source) {
+    clearTimeout(warning);
+    warning = setTimeout(() => {
+      if (!source || source.time() < 0.035) {
+        stop();
+        if (audio.enabled) s.mute();
+        if (byEar) {
+          byEar = false;
+          draw();
+        }
+        const toast = q(".mx-toast");
+        if (toast) toast.textContent = tr("Sem áudio. Jogue pelas letras.", "No audio. Follow the letters.");
+      }
+    }, 540);
+  }
   // A short, playable before/after. The saved file still repeats the
   // unaltered performance twice so an independent reader can verify it.
   function duet() {
     const again = active === -3;
     stop();
     if (again || !s.listen() || !won) return;
-    const bass = report.reading.rows;
-    const lead = mono(movement(tracks[pick], report.seed, bass, pick)),
-      fixed = mono(movement(target, report.seed, bass, pick));
+    const bass = report.result.word;
+    const lead = compose(tracks[pick], report.seed, "full", bass),
+      fixed = compose(target, report.seed, "full", bass);
     const at = Math.round(rate * (pickup + 4 * beat));
     for (let i = at; i < lead.length; i++) lead[i] += (fixed[i] - lead[i]) * Math.min(1, (i - at) / 240);
     const src = audio.sample(lead, rate);
     if (!src) return;
+    monitor(src);
     active = -3;
     duetButton(true);
     let current = -3;
@@ -119,11 +225,15 @@ export function dig(main, s, backup) {
     active = i;
     const name = targetSound ? '[data-do="dig-hear"]' : `[data-do="disc${i}"]`;
     q(name)?.classList.add("dg-audible");
+    // Audition a dry four-note phrase immediately. Pressing the full
+    // orchestra happens off the interaction path, in a separate worker.
+    const word = targetSound ? target : tracks[i];
+    word.forEach((n, j) => {
+      const src = audio.sample(voice(n), rate, 0.74, j * beat);
+      if (!j) monitor(src);
+      audio.sample(pluck(n), rate, 0.62, j * beat + 0.065);
+    });
     if (targetSound) {
-      target.forEach((n, j) => {
-        audio.sample(voice(n), rate, 0.74, j * beat);
-        audio.sample(pluck(n), rate, 0.84, j * beat + 0.065);
-      });
       const start = performance.now();
       let last = -1;
       function tick() {
@@ -136,11 +246,7 @@ export function dig(main, s, backup) {
         if (n < 4) frame = requestAnimationFrame(tick);
       }
       tick();
-    } else
-      audio.sample(
-        mono(movement(tracks[i], report.seed, report.reading.rows, i)).subarray(0, Math.round(rate * 2.21)),
-        rate,
-      );
+    }
     timer = setTimeout(stop, 2300);
   }
   function readout() {
@@ -183,36 +289,22 @@ export function dig(main, s, backup) {
     const title = solved
       ? tr("É a faixa <em>" + two(pick) + ".</em>", "It’s track <em>" + two(pick) + ".</em>")
       : tr("Faixa <em>secreta.</em>", "Hidden <em>track.</em>");
-    const lead =
-      solved && !audio.available
-        ? tr("Agora você pode criar seu próprio álbum no Eco.", "Now you can record your own album in Echo.")
-        : solved
-          ? tr(
-              "As notas revelaram o logo em (" +
-                report.location.x +
-                ", " +
-                report.location.y +
-                "). Agora corrija uma nota de cada disco no show do Biti.",
-              "The notes point to the logo at (" +
-                report.location.x +
-                ", " +
-                report.location.y +
-                "). Now fix one note per record at Biti’s show.",
-            )
-          : live && spell(answer) !== spell(target) && spell(target) === spell(report.reading.rows)
-            ? tr(
-                "As quatro escolhas do Jev viraram notas. Qual disco troca só uma delas?",
-                "Jev’s four picks became four notes. Which record changes just one?",
-              )
-            : tr(
-                "Só uma faixa repete estas notas com no máximo um erro. Qual delas esconde o logo?",
-                "One track matches these notes with at most one mistake. Which one hides the logo?",
-              );
+    const lead = solved
+      ? tr("Lendo o WAV desta partida e a foto original…", "Reading this round’s WAV and the original photo…")
+      : live && spell(answer) !== spell(target) && spell(target) === spell(report.reading.rows)
+        ? tr(
+            "As quatro escolhas do Jev viraram notas. Qual disco troca só uma delas?",
+            "Jev’s four picks became four notes. Which record changes just one?",
+          )
+        : tr(
+            "Só uma faixa repete estas notas com no máximo um erro. Qual delas esconde o logo?",
+            "One track matches these notes with at most one mistake. Which one hides the logo?",
+          );
     const controls = solved
       ? (audio.available
           ? btn("dig-stage", icon("vinyl") + tr("Show do Biti", "Biti Live"), "primary")
           : btn("echo", icon("game") + tr("Criar álbum", "Make an album"), "primary")) +
-        btn("proof", icon("scan") + tr("Ver prova", "View proof"), "outline")
+        btn("dig-inspect", icon("scan") + tr("Provar no WAV", "Test the WAV"), "outline")
       : btn("dig-check", icon("check") + check, "primary") +
         btn("dig-hear", icon("sound") + audition, "outline");
     const guide = won
@@ -235,13 +327,15 @@ export function dig(main, s, backup) {
         spotlight
           ? `<button type="button" data-do="dig-reveal" class="dg-hero">
       <img class="dg-biti" draggable="false" src="${s.packet.coach}" alt="${tr("Biti, o bem-te-vi DJ", "Biti the songbird DJ")}">
-      <span><img draggable="false" src="${pieces[report.result.id].url}" alt="">${tr("Ver os 9 símbolos", "See all 9 symbols")}${icon("next")}</span></button>`
+      <i class="dg-stamp" hidden><canvas aria-hidden="true"></canvas><b>WAV</b></i>
+      <span>${tr("Ver os 9 símbolos", "See all 9 symbols")}${icon("next")}</span></button>`
           : tracks
               .map((word, i) => {
                 const id = recover(report, word).id,
                   visible = open(i);
                 return `<button class="dg-disc ${!won && !possible(word) ? "dg-out" : ""} ${visible ? "dg-exposed" : ""} ${tries.includes(i) ? "dg-tried" : ""}" data-do="disc${i}" aria-pressed="${pick === i}"
-          aria-label="${tr("Faixa ", "Track ")}${i + 1}${byEar && !visible ? "" : " " + spell(word)}${tries.includes(i) ? (won && pick === i ? tr(", certa", ", correct") : tr(", descartada", ", ruled out")) : ""}"
+          ${!won && !possible(word) ? "disabled" : ""}
+          aria-label="${tr("Faixa ", "Track ")}${i + 1}${!won && !possible(word) ? tr(", eliminada pela pista", ", ruled out by a hint") : ""}${byEar && !visible ? "" : " " + spell(word)}${tries.includes(i) ? (won && pick === i ? tr(", certa", ", correct") : tr(", descartada", ", ruled out")) : ""}"
           style="--h:${(337 + i * 42) % 360};--tint:${pieces[id].tone}">
           <span class="dg-sleeve">${visible ? `<img alt="" draggable="false" src="${pieces[id].url}">` : two(i)}</span>
           <span class="dg-word">${byEar && !visible ? icon("vinyl") : song(word)}</span>
@@ -255,21 +349,37 @@ export function dig(main, s, backup) {
         <div class="mx-actions">${controls}</div>
         <div class="ec-low">
            ${won ? btn("dig-more", icon("redo") + tr("Novo enigma", "New puzzle")) : ear()}
-           ${btn("dig-save", icon("save") + tr("Salvar WAV", "Save WAV"))}
+           ${btn("dig-save", icon("save") + (wav ? tr("Salvar WAV", "Save WAV") : wav === null ? tr("Sem WAV", "No WAV") : waitLabel))}
            ${btn("dig-link", icon("share") + tr("Desafiar", "Share"))}
         </div>
         <div class="mx-toast" role="status"></div>
       </div>
     </section>`;
     readout();
+    q("[data-do=dig-save]").disabled = !wav;
     if (spotlight) endDance = reward(q(".dg-biti"), s);
+    if (won) {
+      s.album = inspect;
+      if (found !== undefined) displaySignal();
+      else
+        inspect().then((view) => {
+          found = view;
+          displaySignal();
+        });
+    }
+    if (!won && (pictureOnly || noBass || report.result.corrected !== null))
+      q(".mx-toast").textContent = pictureOnly
+        ? tr("Li só a imagem. Áudio não verificável.", "Picture only. Audio not verifiable.")
+        : noBass
+          ? tr("Sem baixo no original. O jogo vai recriá-lo.", "No original bass. The game will supply it.")
+          : tr("Alvo corrigido. Veja o registro original.", "Corrected target. See the original replay.");
     if (!audio.available && !won) {
       q("[data-do=dig-ear]").disabled = true;
       q("[data-do=dig-hear]").disabled = true;
     }
   }
   function select(i) {
-    if (won && show) return;
+    if ((won && show) || (!won && !possible(tracks[i]))) return;
     if (!won) {
       pick = i;
       main.querySelectorAll(".dg-disc").forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
@@ -279,6 +389,7 @@ export function dig(main, s, backup) {
   }
   function action(name) {
     if (/^disc[0-8]$/.test(name)) return select(+name.at(-1));
+    if (name === "dig-inspect" && won) return s.modal("signal", inspect);
     if (name === "dig-duet" && won) return duet();
     if (name === "dig-reveal" && won) {
       stop();
@@ -328,17 +439,14 @@ export function dig(main, s, backup) {
       draw();
       if (byEar) play(-2);
     }
-    if (name === "dig-stage" && won) return s.navigate("show", { album: tracks });
+    if (name === "dig-stage" && won) return s.navigate("show", { album: tracks, ghost, ghostMode });
     if (name === "dig-more")
       s.navigate("dig", { album: hiddenAlbum(report, crypto.getRandomValues(new Uint32Array(1))[0]) });
-    if (name === "dig-save") {
-      s.download(
-        "double-take-album.wav",
-        new Blob([waveFile(albumPCM(tracks, report.seed, report.reading.rows))], { type: "audio/wav" }),
-      );
+    if (name === "dig-save" && wav) {
+      s.download("double-take-album.wav", new Blob([wav], { type: "audio/wav" }));
       q(".mx-toast").textContent = tr(
-        "Reabra o WAV em Remix → Ler clipe.",
-        "Reopen the WAV in Remix → Open clip.",
+        "Reabra o WAV em Remix → Abrir GIF, WAV…",
+        "Reopen the WAV in Remix → Open GIF, WAV…",
       );
     }
     if (name === "dig-link") s.modal("sleeve", tracks);
@@ -348,6 +456,20 @@ export function dig(main, s, backup) {
   };
   document.addEventListener("visibilitychange", hide);
   draw();
+  s.recording = { tracks, ready: prepared };
+  const firstFrame = requestAnimationFrame(press);
+  if (!s.photo.complete || !s.photo.naturalWidth)
+    s.photo
+      .decode()
+      .then(() => {
+        if (closed) return;
+        pieces = glass(s.photo, report.candidates);
+        main.querySelectorAll(".dg-disc").forEach((b, i) => {
+          const img = b.querySelector("img");
+          if (img) img.src = pieces[recover(report, tracks[i]).id].url;
+        });
+      })
+      .catch(() => {});
   return {
     action,
     proof: () => (won ? { word: [...tracks[pick]], track: two(pick) } : null),
@@ -355,14 +477,34 @@ export function dig(main, s, backup) {
       if (e.target.closest("input")) return;
       if (/^[1-9]$/.test(e.key)) {
         e.preventDefault();
-        select(+e.key - 1);
+        const index = +e.key - 1;
+        if (!won && !possible(tracks[index])) return;
+        select(index);
+        if (!won) {
+          const check = q("[data-do=dig-check]");
+          if (!check.disabled) check.focus({ preventScroll: true });
+        }
       }
       if (e.key === "Enter" && !e.target.closest("button")) {
         e.preventDefault();
         action("dig-check");
       }
     },
-    snapshot: () => ({ album: tracks, pick, tries, won, byEar, fromAudio, fromCard, hints, show }),
+    snapshot: () => ({
+      album: tracks,
+      pick,
+      tries,
+      won,
+      byEar,
+      fromAudio,
+      fromCard,
+      pictureOnly,
+      noBass,
+      hints,
+      show,
+      ghost,
+      ghostMode,
+    }),
     suspend: stop,
     soundChanged(on) {
       if (!on) {
@@ -374,6 +516,12 @@ export function dig(main, s, backup) {
       }
     },
     destroy() {
+      closed = true;
+      s.album = s.recording = null;
+      cancelAnimationFrame(firstFrame);
+      stopPress?.();
+      settle(null);
+      reader?.close();
       endDance?.();
       stop();
       document.removeEventListener("visibilitychange", hide);

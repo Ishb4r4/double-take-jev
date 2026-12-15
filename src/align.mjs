@@ -63,3 +63,106 @@ export function alignIcons(baseline, scan) {
   for (let i = 0; i < 9; i++) slots[i] ??= rest[k++];
   return { icons: slots.concat(rest.slice(k)), alignment };
 }
+
+// Rigid matching after connected-component labelling. A touching neighbour can
+// swallow an intact crop. Look only for *exact* binary masks of the unmatched
+// source finalists, before hearing the question or seeing the brand reference.
+// A 15-bit row index lets all nine shapes share one pass over the board.
+function exactCrops(source, alignment, red, width, height) {
+  const index = new Uint16Array(1 << 15);
+  const probes = alignment.map(({ score }, i) => {
+    if (score === 1) return null;
+    const { w, h, mask, area } = source[i];
+    const px = (32 - w) >> 1,
+      py = (32 - h) >> 1;
+    let best = -1,
+      gate = 0,
+      dx = 0,
+      dy = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x <= w - 15; x++) {
+        const row = (mask[py + y] >>> (px + x)) & 32767;
+        const edges = count[(row ^ (row >>> 1)) & 16383];
+        if (edges > best) {
+          best = edges;
+          gate = row;
+          dx = x;
+          dy = y;
+        }
+      }
+    }
+    index[gate] |= 1 << i;
+    return { w, h, area, mask, px, py, dx, dy, matches: 0 };
+  });
+  function exact(p, x, y) {
+    for (let row = 0; row < p.h; row++) {
+      const bits = p.mask[p.py + row] >>> p.px,
+        base = (y + row) * width + x;
+      for (let col = 0; col < p.w; col++) {
+        if (((bits >>> col) & 1) !== +(red[base + col] >= 90)) return false;
+      }
+    }
+    return true;
+  }
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      row = (row >>> 1) | ((red[y * width + x] >= 90) << 14);
+      let slots = index[row];
+      while (slots) {
+        const flag = slots & -slots,
+          p = probes[31 - Math.clz32(flag)];
+        slots ^= flag;
+        const left = x - 14 - p.dx,
+          top = y - p.dy;
+        if (left < 0 || top < 0 || left + p.w > width || top + p.h > height) continue;
+        if (!exact(p, left, top)) continue;
+        p.x = left;
+        p.y = top;
+        if (++p.matches > 1) index[row] ^= flag;
+      }
+    }
+  }
+  const extra = probes.flatMap((p) => {
+    if (p?.matches !== 1) return [];
+    const { x, y, w, h, area, mask } = p;
+    return [{ x, y, w, h, area, mask: mask.slice(), rarity: 0 }];
+  });
+  return { extra, probes };
+}
+
+// An exact crop and the larger connected component which contains *every*
+// one of its lit pixels are two views of the same ink. Keep the precise
+// view. Distinct shapes always remain competitors, even if boxes overlap.
+function containsInk(region, crop) {
+  const dx = crop.x - region.x,
+    dy = crop.y - region.y;
+  if (dx < 0 || dy < 0 || dx + crop.w > region.w || dy + crop.h > region.h) return false;
+  const ax = ((32 - region.w) >> 1) + dx,
+    ay = ((32 - region.h) >> 1) + dy;
+  const bx = (32 - crop.w) >> 1,
+    by = (32 - crop.h) >> 1;
+  for (let j = 0; j < crop.h; j++) {
+    const a = region.mask[ay + j] >>> ax,
+      b = crop.mask[by + j] >>> bx;
+    if ((a & b) >>> 0 !== b) return false;
+  }
+  return true;
+}
+
+export function registerIcons(source, sorted, red, width, height) {
+  const first = alignIcons(source, sorted);
+  if (first.alignment.every((a) => a.score === 1)) return first;
+  const { extra, probes } = exactCrops(source, first.alignment, red, width, height);
+  let result = first;
+  if (extra.length) {
+    const other = sorted.filter((region) => !extra.some((crop) => containsInk(region, crop)));
+    result = alignIcons(source, other.concat(extra));
+  }
+  // Two exact crops are a tie even if neither survived as an isolated
+  // component. Never fall back to a weaker, apparently unique candidate.
+  probes.forEach((p, i) => {
+    if (p?.matches > 1) result.alignment[i] = { score: 1, margin: 0, reliable: false };
+  });
+  return result;
+}

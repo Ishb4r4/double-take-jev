@@ -42,7 +42,7 @@ export function readWav(bytes) {
   throw Error("No audio");
 }
 
-function windowMeter(pcm, hz, seconds, freq) {
+export function windowMeter(pcm, hz, seconds, freq) {
   // Goertzel on a Hann window. The ratio is independent of overall gain.
   const n = Math.round(seconds * hz);
   const hann = Float32Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
@@ -158,23 +158,33 @@ export function listen(pcm, hz, all = false) {
 }
 
 // Each of the four low notes plays twice on each of nine records. A
-// supermajority of strong readings is required for every note. If the
-// target can't be heard, callers may still inspect the nine candidates.
+// supermajority is required for every note. Old accompaniment can leak
+// faint energy into these bins, even with no recorded bass. Distinguish
+// that case from a partial target, two simultaneous notes or a splice.
 function recoverBass(pcm, hz, tracks) {
   const power = windowMeter(pcm, hz, 0.223, bassNotes);
   const target = [];
+  let audible = false;
   for (let beatIndex = 0; beatIndex < 4; beatIndex++) {
-    const votes = [0, 0, 0];
+    const votes = [0, 0, 0],
+      clear = [false, false, false];
     for (const track of tracks)
       for (const offset of [0, 4]) {
         const a = power(track.start + pickup + (beatIndex + offset) * beat + 0.087);
         if (!a) continue;
         const [best, next] = [0, 1, 2].sort((i, j) => a[j] - a[i]);
-        if (a[best] > 0.012 && a[best] > a[next] * 3.75) votes[best]++;
+        const strong = a[best] > 0.035;
+        if (strong) audible = true;
+        if (a[best] > 0.012 && a[best] > a[next] * 3.75) {
+          votes[best]++;
+          if (strong) clear[best] = true;
+        }
       }
     const n = votes.indexOf(Math.max(...votes));
-    if (votes[n] < 13 || votes.some((v, i) => i !== n && v > 2)) return null;
-    target.push(n);
+    if (votes[n] >= 13 && votes.every((v, i) => i === n || (v <= 2 && !clear[i]))) target.push(n);
   }
+  if (!audible && !target.length) return null;
+  if (target.length !== 4)
+    throw Object.assign(Error("Conflicting or incomplete bass line"), { code: "CONFLICT" });
   return target;
 }

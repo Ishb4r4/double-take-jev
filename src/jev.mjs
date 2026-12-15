@@ -38,6 +38,26 @@ export async function askJev(assets, transport = {}) {
   return { model: data.model, usage: data.usage, requestId: requestId ?? null, answers: data.answers };
 }
 
+const probability = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
+
+// The SDK reports confidence and per-label probabilities separately.
+// Neither decides the row. If supplied, each must be plausible on its
+// own. Allow three probabilities independently rounded to hundredths.
+function validateChoice(reply) {
+  if ("confidence" in reply && !probability(reply.confidence)) throw Error("Invalid Choice confidence");
+  if (!("probabilities" in reply)) return;
+  const p = reply.probabilities;
+  if (
+    !p ||
+    typeof p !== "object" ||
+    Array.isArray(p) ||
+    Object.keys(p).length !== labels.length ||
+    !labels.every((key) => Object.hasOwn(p, key) && probability(p[key]) && p[key] <= p[reply.choice]) ||
+    Math.abs(labels.reduce((sum, key) => sum + p[key], 0) - 1) > 0.015 + Number.EPSILON
+  )
+    throw Error("Inconsistent Choice probabilities");
+}
+
 export function readJev(evidence, deck) {
   const { answers: a, model } = evidence;
   if (typeof model !== "string" || !model.startsWith("jev-") || !a) throw Error("Invalid model response");
@@ -45,10 +65,16 @@ export function readJev(evidence, deck) {
     const reply = a["row" + i],
       v = labels.indexOf(reply?.choice);
     if (reply?.type !== "choice" || v === -1) throw Error("Invalid Choice response");
+    validateChoice(reply);
     return v;
   });
   const p = a.present?.noul;
-  if (a.where?.type !== "box" || a.present?.type !== "noul" || !Number.isFinite(p) || p < 0 || p > 1)
+  if (
+    a.where?.type !== "box" ||
+    a.present?.type !== "noul" ||
+    !probability(p) ||
+    (a.where.confidence != null && !probability(a.where.confidence))
+  )
     throw Error("Invalid Box or Noul response");
   return { rows, spatial: readBox(a.where.box, deck.atlas), present: p > 0.5 };
 }

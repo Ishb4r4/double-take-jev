@@ -16,7 +16,7 @@ export function readGuest(report, { pixels, tracks, card }) {
   if (!card || !pixels || pixels.length !== 540 * 675 * 4 || tracks.length !== 9) return null;
   if (
     tracks.some(
-      (t) => t.seed !== report.seed || !t.bass || t.bass.some((v, j) => v !== report.reading.rows[j]),
+      (t) => t.seed !== report.seed || !t.bass || t.bass.some((v, j) => v !== report.result.word[j]),
     )
   )
     return null;

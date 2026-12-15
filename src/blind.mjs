@@ -1,11 +1,22 @@
 // Read the audible card shuffle and four answers, then build the original
 // candidate list from scratch. No answer sheet, coordinates or prior ID.
 // A second pass with a separate reference can veto a wrong candidate.
-import { alignIcons } from "./align.mjs";
+import { registerIcons } from "./align.mjs";
 import { components, rank, opticalRead } from "./optics.mjs";
 import { deal, decode } from "./code.mjs";
 
+export function scan(red, width, height, baseline = null) {
+  const raw = components(red, width, height);
+  if (raw.length < 9 || raw.length > 3500) throw Error("Unexpected board");
+  const sorted = rank(raw);
+  return baseline ? registerIcons(baseline, sorted, red, width, height) : { icons: sorted, alignment: null };
+}
+
 export function locate(red, width, height, tracks, baseline = null) {
+  return locateTracks(scan(red, width, height, baseline), tracks);
+}
+
+export function locateTracks({ icons, alignment }, tracks) {
   if (![1, 9].includes(tracks.length)) throw Error("Use a single or one complete album");
   const seed = tracks[0].seed;
   if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32 || tracks.some((track) => track.seed !== seed))
@@ -13,16 +24,12 @@ export function locate(red, width, height, tracks, baseline = null) {
   const { rounds } = deal(seed);
   const proposals = tracks.map(({ word }) => decode(rounds, word));
   if (new Set(proposals.map((r) => r.id)).size !== tracks.length) throw Error("Repeated records");
-  const raw = components(red, width, height);
-  if (raw.length < 9 || raw.length > 3500) throw Error("Unexpected board");
-  const sorted = rank(raw);
-  const { icons, alignment } = baseline ? alignIcons(baseline, sorted) : { icons: sorted, alignment: null };
   const candidates = proposals.map((p, i) => {
     const { x, y, w, h } = icons[p.id];
     return { ...p, heard: tracks[i].word, at: i, x, y, w, h };
   });
   const bass = tracks.length === 9 ? tracks[0].bass : null;
-  if (bass && tracks.some((item) => item.bass?.join("") !== bass.join("")))
+  if (tracks.length === 9 && tracks.some((item) => (item.bass?.join("") ?? "") !== (bass?.join("") ?? "")))
     throw Error("Target disagreement");
   // Decode the two voices independently. A vote for a different symbol
   // should move the needle, even when the reference later vetoes it.

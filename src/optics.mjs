@@ -170,8 +170,10 @@ export function reference(rgba, width, height) {
   return { w, h, ink, sample };
 }
 
-export function correlation(red, width, ref, { x, y, w, h }) {
-  const grid = ref.sample(w, h);
+export function correlation(red, width, ref, rect) {
+  return gridScore(red, width, ref.sample(rect.w, rect.h), rect);
+}
+function gridScore(red, width, grid, { x, y, w, h }) {
   let a = 0,
     b = 0,
     ab = 0,
@@ -191,11 +193,286 @@ export function correlation(red, width, ref, { x, y, w, h }) {
   return (n * ab - a * b) / (Math.sqrt((n * aa - a * a) * (n * bb - b * b)) || 1);
 }
 
+// A neighbouring mark or a few extra pixels can push a duplicate outside
+// the component size filter. Check a second time at every translation of
+// the winning crop, regardless of connectedness. This veto detects exact
+// copies at that scale, plus some noisy copies. A separate pass below
+// covers resampling.
+//
+// Choose high-contrast probes in nine regions of the actual crop. All
+// offsets are multiples of four so the screen can test four translations
+// at once. Any exact copy necessarily passes all probes. Only the full
+// reference correlation can veto a match.
+function copyScore(red, width, ref, { x, y, w, h }, best) {
+  const origin = y * width + x,
+    light = [],
+    dark = [];
+  for (let v = 0; v < 3; v++)
+    for (let u = 0; u < 3; u++) {
+      let high = -1,
+        low = -1;
+      for (let j = Math.floor((v * h) / 3); j < Math.floor(((v + 1) * h) / 3); j++)
+        for (let i = Math.floor((u * w) / 3); i < Math.floor(((u + 1) * w) / 3); i++) {
+          const offset = j * width + i;
+          if (offset % 4) continue;
+          if (high < 0 || red[origin + offset] > red[origin + high]) high = offset;
+          if (low < 0 || red[origin + offset] < red[origin + low]) low = offset;
+        }
+      if (high >= 0 && red[origin + high] >= 90) light.push(high / 4);
+      if (low >= 0 && red[origin + low] < 90) dark.push(low / 4);
+    }
+
+  // Probe luminance tolerates compression. For each red-channel byte,
+  // require >= 64 at a light point (high bit in n | n << 1) or < 128
+  // at a dark point. Only the four high bits are inspected. The overlap
+  // around the segmentation threshold of 90 admits slightly noisy copies.
+  const lit = (n) => n | (n << 1);
+  const bytes = red.BYTES_PER_ELEMENT === 1 && !(red.byteOffset % 4) ? red : Uint8Array.from(red);
+  const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length >>> 2);
+  const end = red.length - (h - 1) * width - w + 1;
+  const [a, b = a, c = a, d = a] = light;
+  // Very flat midtones can pass both loose bounds. Require one bright
+  // peak to stay bright if the first four probes included a vivid pixel.
+  const vivid = light.slice(0, 4).some((k) => red[origin + 4 * k] >= 160);
+  for (let k = 0; k < end; k += 4) {
+    // Always check the partial final word.
+    if (k + 4 <= end) {
+      const i = k >>> 2;
+      let bits = 0x80808080;
+      if (light.length) {
+        const A = words[i + a],
+          B = words[i + b],
+          C = words[i + c],
+          D = words[i + d];
+        bits &= lit(A) & lit(B) & lit(C) & lit(D);
+        if (vivid) bits &= A | B | C | D;
+      }
+      if (!bits) continue;
+      for (let j = 4; j < light.length && bits; j++) bits &= lit(words[i + light[j]]);
+      for (let j = 0; j < dark.length && bits; j++) bits &= ~words[i + dark[j]];
+      if (!bits) continue;
+    }
+    for (let t = k; t < k + 4 && t < end; t++) {
+      const u = t % width,
+        v = Math.floor(t / width);
+      if (u + w > width || (Math.abs(u - x) < w / 2 && Math.abs(v - y) < h / 2)) continue;
+      const score = correlation(red, width, ref, { x: u, y: v, w, h });
+      if (best - score < 0.14) return score;
+    }
+  }
+  return -Infinity;
+}
+
+// A second check for resized marks. Search the red plane directly. A
+// pasted mark can touch a neighbour or simply be taller than 32 pixels
+// and never appear among the connected components. This pass is veto-only.
+// It cannot change the winning ID, crop or score, or recover a missing icon.
+function resizedCopyScore(red, width, ref, winner, best) {
+  const height = red.length / width;
+  const ratio = winner.w / winner.h;
+  // Two overlapping thresholds tolerate antialiasing. Each bit represents
+  // one translation, so a probe can rule out 32 windows at once.
+  const stride = Math.ceil(red.length / 32) + 1;
+  const packed = new Int32Array(2 * stride);
+  for (let z = 0; z < red.length; z += 32) {
+    let bright = 0,
+      dark = 0;
+    for (let j = 0; j < 32; j++) {
+      const p = red[z + j];
+      bright |= (p >= 64) << j;
+      dark |= (p < 128) << j;
+    }
+    packed[z >>> 5] = bright;
+    packed[stride + (z >>> 5)] = dark;
+  }
+
+  // Probe both ink and gaps in each ninth of the supplied reference.
+  // Prefer points with support from their four direct neighbours.
+  const bases = new Int32Array(18),
+    shifts = new Uint8Array(18);
+  function probes(w, h) {
+    const grid = ref.sample(w, h);
+    let n = 0;
+    const shades = [];
+    function add(dx, dy, dark) {
+      const z = dy * width + dx;
+      shifts[n] = z & 31;
+      bases[n++] = (z >>> 5) + (dark ? stride : 0);
+    }
+    for (let v = 0; v < 3; v++)
+      for (let u = 0; u < 3; u++) {
+        let hi = -1,
+          lo = 2,
+          light,
+          shade;
+        for (
+          let j = Math.max(1, Math.floor((v * h) / 3));
+          j < Math.min(h - 1, Math.floor(((v + 1) * h) / 3));
+          j++
+        ) {
+          for (
+            let i = Math.max(1, Math.floor((u * w) / 3));
+            i < Math.min(w - 1, Math.floor(((u + 1) * w) / 3));
+            i++
+          ) {
+            const k = j * w + i;
+            const tone = (8 * grid[k] + grid[k - 1] + grid[k + 1] + grid[k - w] + grid[k + w]) / 12;
+            if (tone > hi) {
+              hi = tone;
+              light = k;
+            }
+            if (tone < lo) {
+              lo = tone;
+              shade = k;
+            }
+          }
+        }
+        if (hi > 0.6) add(light % w, Math.floor(light / w), false);
+        if (lo < 0.35) shades.push(shade);
+      }
+    for (const shade of shades) add(shade % w, Math.floor(shade / w), true);
+    return n;
+  }
+
+  // A resize can shift stroke centres by half a pixel. Check nearby
+  // integer bounds against the full reference. Only strong correlations
+  // within the original winner's ambiguity margin are grounds for veto.
+  const threshold = Math.max(0.68, best - 0.14);
+  // Upsampling a sharp edge can introduce a half-pixel phase. Only
+  // retry a close runner. Shift the reference, with zero ink beyond
+  // its bounds. Every pixel from the photograph stays untouched.
+  function subpixel(rect) {
+    const { w, h } = rect;
+    const grid = ref.sample(w, h),
+      shifted = new Float32Array(grid.length);
+    function at(x, y) {
+      return x < 0 || x >= w || y < 0 || y >= h ? 0 : grid[y * w + x];
+    }
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        for (let y = 0; y < h; y++)
+          for (let x = 0; x < w; x++)
+            shifted[y * w + x] = (at(x, y) + at(x + dx, y) + at(x, y + dy) + at(x + dx, y + dy)) / 4;
+        const score = gridScore(red, width, shifted, rect);
+        if (score > threshold) return score;
+      }
+    return -Infinity;
+  }
+  function refine(x, y, w, h) {
+    let close = null,
+      peak = threshold - 0.08;
+    for (let dh = -2; dh <= 2; dh++)
+      for (let dw = -2; dw <= 2; dw++) {
+        const tw = w + dw,
+          th = h + dh;
+        const x0 = x - dw / 2,
+          y0 = y - dh / 2;
+        for (let v = Math.max(0, Math.ceil(y0 - 1)); v <= Math.min(height - th, Math.floor(y0 + 1)); v++)
+          for (let u = Math.max(0, Math.ceil(x0 - 1)); u <= Math.min(width - tw, Math.floor(x0 + 1)); u++) {
+            const rect = { x: u, y: v, w: tw, h: th };
+            const score = correlation(red, width, ref, rect);
+            if (score > threshold) return score;
+            if (score > peak) {
+              peak = score;
+              close = rect;
+            }
+          }
+      }
+    return close ? subpixel(close) : -Infinity;
+  }
+  // Two shifts avoid JavaScript's shift-by-32 wraparound for aligned reads.
+  function lanes(base, q) {
+    return (packed[base] >>> q) | ((packed[base + 1] << 1) << (31 - q));
+  }
+  // Return all 32 translations which passed at least three of four tests.
+  const threeOfFour = (a, b, c, d) => ((a | b) & c & d) | (a & b & (c | d));
+  // Sample more closely at small sizes where a pixel changes more of the
+  // silhouette. Try the nearest scales first to resolve duplicates early.
+  const sizes = [];
+  for (let h = winner.h; h >= Math.max(15, winner.h * 0.5); h -= h >= 27 ? 3 : 2) sizes.push(h);
+  for (let h = winner.h + 3; h <= winner.h * 1.5; h += 3) sizes.push(h);
+  sizes.sort((a, b) => Math.abs(a - winner.h) - Math.abs(b - winner.h));
+  for (const h of sizes) {
+    const w = Math.round(ratio * h);
+    if (w < 10 || w > width || h > height) continue;
+    const n = probes(w, h);
+    // At most nine dark probes. Four bright probes are guaranteed.
+    if (n < 14) continue;
+    const end = red.length - (h - 1) * width - w + 1;
+    for (let z = 0; z < end; z += 32) {
+      // Check the first eight probes in two groups. One group must
+      // match in full and at least three tests in the other must pass.
+      const p = z >>> 5;
+      const a = lanes(p + bases[0], shifts[0]),
+        b = lanes(p + bases[1], shifts[1]);
+      const c = lanes(p + bases[2], shifts[2]),
+        d = lanes(p + bases[3], shifts[3]);
+      const e = lanes(p + bases[4], shifts[4]),
+        f = lanes(p + bases[5], shifts[5]);
+      const g = lanes(p + bases[6], shifts[6]),
+        m = lanes(p + bases[7], shifts[7]);
+      const left = a & b & c & d,
+        right = e & f & g & m;
+      let all = left & right,
+        near = (left & threeOfFour(e, f, g, m)) | (right & threeOfFour(a, b, c, d));
+      // All probes must match except, at most, one damaged sample.
+      for (let j = 8; j < n && near; j++) {
+        const k = p + bases[j],
+          q = shifts[j];
+        const hit = lanes(k, q);
+        near = all | (near & hit);
+        all &= hit;
+      }
+      if (!near) continue;
+      // Flat midtone fields satisfy both thresholds. At least one of the
+      // first bright probes must be outside this overlap.
+      let peaks = 0;
+      for (let j = 0; j < 4; j++) peaks |= ~lanes(p + bases[j] + stride, shifts[j]);
+      near &= peaks;
+      while (near) {
+        const pos = z + 31 - Math.clz32(near & -near);
+        near &= near - 1;
+        if (pos >= end) break;
+        const x = pos % width,
+          y = Math.floor(pos / width);
+        if (x + w > width) continue;
+        // Re-fitting the same mark at a neighbouring scale is not a copy.
+        if (
+          Math.abs(2 * (x - winner.x) + w - winner.w) < winner.w &&
+          Math.abs(2 * (y - winner.y) + h - winner.h) < winner.h
+        )
+          continue;
+        const score = correlation(red, width, ref, { x, y, w, h });
+        if (score > threshold) return score;
+        if (score >= 0.45) {
+          const value = refine(x, y, w, h);
+          if (value > threshold) return value;
+        }
+      }
+    }
+  }
+  return -Infinity;
+}
+
 export function opticalRead(red, width, ref, icons) {
-  const scores = icons.map((icon) => correlation(red, width, ref, icon));
-  const [first, second] = scores.map((_, i) => i).sort((i, j) => scores[j] - scores[i]);
-  const best = scores[first],
-    runnerUp = scores[second];
+  let first = -1,
+    best = -Infinity,
+    runnerUp = -Infinity;
+  for (let i = 0; i < icons.length; i++) {
+    const score = correlation(red, width, ref, icons[i]);
+    if (score > best) {
+      runnerUp = best;
+      best = score;
+      first = i;
+    } else if (score > runnerUp) runnerUp = score;
+  }
+  if (runnerUp === -Infinity) return { first, best, runnerUp: undefined, present: false };
+  if (best >= 0.63 && best - runnerUp >= 0.14) {
+    runnerUp = Math.max(runnerUp, copyScore(red, width, ref, icons[first], best));
+    if (best - runnerUp >= 0.14)
+      runnerUp = Math.max(runnerUp, resizedCopyScore(red, width, ref, icons[first], best));
+  }
   return { first, best, runnerUp, present: best >= 0.63 && best - runnerUp >= 0.14 };
 }
 

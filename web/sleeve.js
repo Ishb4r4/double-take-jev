@@ -114,11 +114,21 @@ export function sleeve(root, s, tracks) {
     }
   };
   q("[data-do=sl-png]").onclick = () => download(name + ".png", card);
-  q("[data-do=sl-wav]").onclick = () =>
-    download(
-      name + ".wav",
-      new Blob([waveFile(albumPCM(tracks, report.seed, report.reading.rows))], { type: "audio/wav" }),
-    );
+  const wave = q("[data-do=sl-wav]");
+  if (s.recording?.tracks === tracks) {
+    wave.disabled = true;
+    s.recording.ready.then((bytes) => {
+      if (closed() || !bytes) return;
+      wave.disabled = false;
+      wave.onclick = () => download(name + ".wav", new Blob([bytes], { type: "audio/wav" }));
+    });
+  } else {
+    wave.onclick = () =>
+      download(
+        name + ".wav",
+        new Blob([waveFile(albumPCM(tracks, report.seed, report.result.word))], { type: "audio/wav" }),
+      );
+  }
   q("[data-do=sl-post]").onclick = () => write(copy);
   q("[data-do=sl-alt]").onclick = () => write(alt);
   if (canLink) q("[data-do=sl-link]").onclick = () => write(link);

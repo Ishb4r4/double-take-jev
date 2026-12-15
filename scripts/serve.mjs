@@ -10,6 +10,7 @@ const pages = run
       "/": join(run, "Double-Take.html"),
       "/Double-Take.html": join(run, "Double-Take.html"),
       "/Receiver.html": join(run, "Receiver.html"),
+      "/Cut-Two.wav": join(run, "Cut-Two.wav"),
       "/One-Wrong-Note.wav": join(run, "One-Wrong-Note.wav"),
       "/Hidden-Tracks.wav": join(run, "Hidden-Tracks.wav"),
     }
@@ -19,6 +20,8 @@ const pages = run
         "index.html",
         "puzzle.jpg",
         "ref.png",
+        "assets/duet-pt.mp4",
+        "assets/duet-en.mp4",
         "assets/solid.webp",
         "assets/plates.bin",
         "assets/biti.webp",
@@ -27,6 +30,7 @@ const pages = run
         "example/Double-Take.html",
         "example/Receiver.html",
         "example/One-Wrong-Note.wav",
+        "example/Cut-Two.wav",
         "example/Hidden-Tracks.wav",
       ].map((f) => ["/" + f, f]),
     ]);
@@ -38,6 +42,7 @@ const types = {
   webp: "image/webp",
   bin: "application/octet-stream",
   wav: "audio/wav",
+  mp4: "video/mp4",
 };
 await access(pages["/"]);
 const port = Number(process.env.PORT || 3000);

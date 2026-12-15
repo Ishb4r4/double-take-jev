@@ -1,8 +1,8 @@
 import { ids, decode, encode, shuffled, rng } from "./code.mjs";
 import { recover } from "./remix.mjs";
 
-// One saved lead, eight new four-note exercises constructed from the
-// *same* row layout. Only the first melody is a recording of Jev's choices.
+// Start with a canonical codeword, even if a new model answer needed
+// correction. Playback of the original rows belongs to Replay and Remix.
 export function playlist(report, seed) {
   const first = decode(report.deck.rounds, report.reading.rows).id;
   return [
@@ -11,15 +11,15 @@ export function playlist(report, seed) {
       ids.filter((id) => id !== first),
       rng(seed),
     ),
-  ].map((id, i) => ({
+  ].map((id) => ({
     id,
-    word: i === 0 ? report.reading.rows.slice() : encode(report.deck.rounds, id),
+    word: encode(report.deck.rounds, id),
   }));
 }
 export function grade(rounds, target, played) {
   const heard = decode(rounds, played);
   const changed = played.flatMap((v, i) => (v !== target.word[i] ? [i] : []));
-  // A target from a new run can itself contain one corrected answer.
+  // Always allow one substitution around the canonical target.
   const passed = changed.length <= 1 && heard.id === target.id;
   return { changed, passed, id: heard.id };
 }

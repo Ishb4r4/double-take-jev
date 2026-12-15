@@ -419,11 +419,11 @@ export function echo(main, s, backup) {
       if (type === "album") {
         s.download(
           "double-take-album.wav",
-          new Blob([waveFile(albumPCM(album(), report.seed, report.reading.rows))], { type: "audio/wav" }),
+          new Blob([waveFile(albumPCM(album(), report.seed, report.result.word))], { type: "audio/wav" }),
         );
         q(".mx-toast").textContent = tr(
-          "Para jogar, escolha Ler clipe no Remix.",
-          "To play, choose Open clip in Remix.",
+          "Para jogar, escolha Abrir GIF, WAV… no Remix.",
+          "To play, choose Open GIF, WAV… in Remix.",
         );
       } else if (type === "hunt") {
         s.navigate("dig", { album: album() });

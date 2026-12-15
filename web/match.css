@@ -232,6 +232,23 @@
   color: #ff81b9;
   background: #ff408d24;
 }
+.vs-line b.no {
+  text-decoration: line-through;
+}
+.vs-detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.vs-machine:has(canvas[hidden]) .vs-feedback {
+  flex-wrap: wrap;
+}
+.vs-machine:has(canvas[hidden]) .vs-feedback span:last-child {
+  width: 100%;
+}
 .vs-line strong {
   text-align: right;
 }
@@ -625,4 +642,15 @@
     opacity: 1;
     transform: none;
   }
+}
+.portable-label:not(:empty) {
+  margin-top: 1em;
+  line-height: 1.35;
+  font-size: 0.93rem;
+  color: #efdef3;
+}
+.portable-film {
+  min-height: 44px;
+  line-height: 1.2;
+  white-space: normal;
 }

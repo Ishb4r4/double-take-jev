@@ -37,7 +37,6 @@ export async function hearOne({ signal, onMeter }) {
     quiet,
     timer,
     receiver,
-    level = 0,
     start;
   let succeed, fail;
   const done = new Promise((resolve, reject) => {
@@ -65,11 +64,9 @@ export async function hearOne({ signal, onMeter }) {
       const now = performance.now(),
         elapsed = (now - start) / 1000;
       if (elapsed >= airLimit) return finish();
-      let value = 0;
-      for (let i = 0; i < data.length; i++) value += data[i] * data[i];
-      level = Math.max(level * 0.81, Math.sqrt(value / data.length));
       const got = receiver.feed(data);
-      onMeter(elapsed, level);
+      // The only live UI signal is elapsed time.
+      onMeter(elapsed);
       if (got) succeed(got);
     } catch (e) {
       fail(e);
@@ -129,7 +126,7 @@ export async function hearOne({ signal, onMeter }) {
     source.connect(node);
     node.connect(quiet);
     quiet.connect(ctx.destination);
-    onMeter(0, 0);
+    onMeter(0);
   }
   try {
     timer = setTimeout(() => fail(Error("permission")), 30000);

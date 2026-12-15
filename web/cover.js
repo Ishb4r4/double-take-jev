@@ -200,7 +200,7 @@ export function cover(container, packet, photo, reduced) {
       const size = Math.max(1.5, u * (0.002 + 0.013 * scale + 0.005 * bias) * (1 + depth * 0.86));
       const fade = cap((Math.hypot(px, py) / u - 0.21) / 0.16, 0, 1);
       ctx.globalAlpha = cap((0.13 + 0.74 * scale + 0.15 * bias) * (0.94 + 0.68 * depth) * fade, 0, 0.92);
-      if (size < 3) {
+      if (size < 3 || !photo.complete || !photo.naturalWidth) {
         ctx.fillStyle = "#ff68a5";
         ctx.fillRect(px, py, size * 0.55, size * 0.55);
       } else {
@@ -235,6 +235,13 @@ export function cover(container, packet, photo, reduced) {
       if (!reduced) wake();
     }
   }
+  if (!photo.complete || !photo.naturalWidth)
+    photo
+      .decode()
+      .then(() => {
+        if (!stopped) sync();
+      })
+      .catch(() => {});
   function onMotionChange() {
     reduced = motion.matches;
     dx = dy = mx = my = yaw = pitch = current = 0;

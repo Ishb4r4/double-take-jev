@@ -31,27 +31,49 @@ function blur(a, b, n, r) {
 }
 
 // If pixel readback is unavailable, keep the game playable by number.
-function numberPieces(candidates) {
-  return candidates.map((_, id) => {
-    const tone = tints[id].join(" ");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="76" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="72" fill="rgb(${tone})">${id + 1}</text></svg>`;
-    return { tone, url: "data:image/svg+xml," + encodeURIComponent(svg) };
-  });
+function numberPiece(id) {
+  const tone = tints[id].join(" ");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="76" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="72" fill="rgb(${tone})">${id + 1}</text></svg>`;
+  return { tone, url: "data:image/svg+xml," + encodeURIComponent(svg) };
+}
+export function numberPieces(candidates) {
+  return candidates.map((_, id) => numberPiece(id));
 }
 
 export function glass(photo, candidates) {
+  // A progressive JPEG can report dimensions before its pixels are ready.
+  // Never cache the placeholder or a transparent intermediate crop.
+  if (!photo?.complete || !photo.naturalWidth) return numberPieces(candidates);
   if (cache.has(photo)) return cache.get(photo);
-  let pieces;
-  try {
-    pieces = render(photo, candidates);
-  } catch {
-    pieces = numberPieces(candidates);
-  }
+  // Reading a tint is free. Generate just the symbols that are actually
+  // visible, sharing the canvas for synchronous batches, e.g. a full grid.
+  let draw;
+  const pieces = candidates.map((box, id) => {
+    let url;
+    return {
+      tone: tints[id].join(" "),
+      get url() {
+        if (url) return url;
+        try {
+          if (!draw) {
+            draw = renderer(photo);
+            queueMicrotask(() => {
+              draw = null;
+            });
+          }
+          url = draw(box, id);
+        } catch {
+          url = numberPiece(id).url;
+        }
+        return url;
+      },
+    };
+  });
   cache.set(photo, pieces);
   return pieces;
 }
 
-function render(photo, candidates) {
+function renderer(photo) {
   // Render above the grid resolution. The reveal can scale these 15–32 px source crops.
   // Keep the original optical proportions at each resolution.
   const large = Math.min(innerWidth, innerHeight) * Math.min(devicePixelRatio, 1.5) >= 720;
@@ -64,12 +86,12 @@ function render(photo, candidates) {
   const raw = document.createElement("canvas");
   raw.width = raw.height = n;
   const ctx = raw.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return numberPieces(candidates);
+  if (!ctx) throw Error("Canvas unavailable");
   ctx.imageSmoothingQuality = "high";
   // Reuse the same buffers for all nine pieces; an encoded image owns its pixels.
   const field = new Float32Array(n * n),
     b = new Float32Array(n * n);
-  return candidates.map(({ x, y, w, h }, id) => {
+  return ({ x, y, w, h }, id) => {
     ctx.clearRect(0, 0, n, n);
     const size = (n * 0.84) / Math.max(w, h),
       dx = (n - size * w) * 0.5,
@@ -123,6 +145,6 @@ function render(photo, candidates) {
     // Local PNG avoids the slow synchronous WebP encoder on the input path.
     const url = raw.toDataURL("image/png");
     if (url === "data:,") throw Error("Canvas unavailable");
-    return { url, tone: col.join(" ") };
-  });
+    return url;
+  };
 }

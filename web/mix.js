@@ -1,6 +1,7 @@
 import { readGuest } from "../src/guest.mjs";
 import { labels } from "../src/code.mjs";
 import { beat, pickup, rate, voice, compose, waveFile, loopSeconds } from "../src/music.mjs";
+import { bits } from "../src/duet.mjs";
 import { receive, formats } from "./receive.js";
 import { isSet } from "../src/records.mjs";
 import { recover } from "../src/remix.mjs";
@@ -49,7 +50,7 @@ export function mix(main, s, saved) {
      </div>
      <div class="mx-utils">
        ${btn("mx-save", icon("save") + tr("Salvar WAV", "Save WAV"))}
-       ${btn("mx-open", icon("upload") + tr("Ler clipe", "Open clip"), "plain", tr("Ler áudio, vídeo ou cartão do jogo", "Read an audio clip, video or puzzle card on this device"))}
+       ${btn("mx-open", icon("upload") + tr("Abrir GIF, WAV…", "Open GIF, WAV…"), "plain", tr("Abrir GIF, WAV, vídeo ou cartão do jogo", "Open GIF, WAV, video or puzzle card"))}
        ${btn("notes", icon("info") + tr("Como?", "How?"))}
        <input type="file" hidden accept="${formats}" aria-label="${tr("Ler faixa", "Read track")}">
      </div>
@@ -62,6 +63,24 @@ export function mix(main, s, saved) {
   const toast = q(".mx-toast"),
     file = q("input[type=file]");
   const stage = q(".mx-stage");
+  keys.forEach((button, i) => {
+    button.setAttribute("aria-keyshortcuts", `${i + 1} Shift+${i + 1} ArrowUp ArrowDown`);
+    button.setAttribute(
+      "aria-description",
+      tr(
+        `Tecle ${i + 1} para avançar ou Shift mais ${i + 1} para voltar uma nota.`,
+        `Press ${i + 1} for the next note or Shift plus ${i + 1} for the previous note.`,
+      ),
+    );
+  });
+  disc.root.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
+  disc.root.setAttribute(
+    "aria-description",
+    tr(
+      "Use as setas esquerda e direita para passar pelas notas.",
+      "Use the left and right arrows to step through the notes.",
+    ),
+  );
   let infoTimer;
   function say(text, timeout = 6000) {
     clearTimeout(infoTimer);
@@ -184,7 +203,21 @@ export function mix(main, s, saved) {
     stop();
     say(tr("Lendo o som neste aparelho…", "Reading audio on this device…"), 0);
     try {
-      const input = await receive(f);
+      const input = await receive(f, { cuts: true });
+      if (destroyed || version !== id) return;
+      if (input.cut || input.suite) {
+        const { seed, word } = input.cut ?? input.suite.at(-1);
+        if (seed !== report.seed) throw Error("shuffle");
+        if (input.parts)
+          return s.navigate("cut", { imported: word, parts: input.parts, rhythm: input.rhythm, via: "duet" });
+        const playable = word.every((n, i) => n === null || n === report.result.word[i]);
+        const via = input.suite ? "suite" : input.printed ? "score" : "clip";
+        const rhythm = input.rhythm ?? null;
+        return s.navigate(
+          "cut",
+          playable ? { cuts: bits(word), via, rhythm } : { imported: word, via, rhythm },
+        );
+      }
       const { tracks, card } = input;
       const result = tracks[0];
       if (destroyed || version !== id) return;
@@ -194,9 +227,15 @@ export function mix(main, s, saved) {
         const low = tracks[0].bass;
         if (low && !recover(report, low).accepted) throw Error("bass");
         if (!isSet(report, album)) throw Error("invalid set");
-        const pass = readGuest(report, input);
+        const pass = !input.pictureOnly && readGuest(report, input);
         if (pass) return s.navigate("show", pass);
-        s.navigate("dig", { album, fromAudio: !card, fromCard: !!card });
+        s.navigate("dig", {
+          album,
+          fromAudio: !card,
+          fromCard: !!card,
+          pictureOnly: input.pictureOnly,
+          noBass: !low,
+        });
         return;
       }
       if (fromMatch) return s.navigate("mix", { word: result.word, imported: true });
@@ -224,12 +263,22 @@ export function mix(main, s, saved) {
                 "Este áudio não corresponde ao tabuleiro. Tente o WAV deste jogo.",
                 "This audio doesn’t match this board. Try its own WAV.",
               )
-            : e.message === "size"
-              ? tr("Use até 20 MB e 60 s.", "Use a clip under 20 MB and 60 s.")
-              : tr(
-                  "Não consegui ler a música. Tente o WAV inteiro salvo no jogo.",
-                  "Couldn’t hear the tune. Try the full WAV saved by this game.",
-                ),
+            : e.message === "encore"
+              ? tr(
+                  "As vozes do dueto não conferem. Abra o WAV original de 8,64 s.",
+                  "I couldn’t verify both voices. Try the original 8.64 s duet WAV.",
+                )
+              : e.message === "Too few intact beats"
+                ? tr(
+                    "Faltam sinos. Restaure pelo menos dois tempos inteiros.",
+                    "Too few chimes. Keep at least two complete beats.",
+                  )
+                : e.message === "size"
+                  ? tr("Use até 20 MB e 60 s.", "Use a clip under 20 MB and 60 s.")
+                  : tr(
+                      "Não consegui ler a música. Tente o WAV inteiro salvo no jogo.",
+                      "Couldn’t hear the tune. Try the full WAV saved by this game.",
+                    ),
         10000,
       );
     }
@@ -312,8 +361,8 @@ export function mix(main, s, saved) {
         s.download("double-take.wav", new Blob([waveFile(samples)], { type: "audio/wav" }));
         say(
           tr(
-            "Use Ler clipe para recuperar as notas do WAV.",
-            "Use Open clip to read the notes back from the WAV.",
+            "Use Abrir GIF, WAV… para recuperar as notas do WAV.",
+            "Use Open GIF, WAV… to read the notes back from the WAV.",
           ),
         );
       }
@@ -323,9 +372,11 @@ export function mix(main, s, saved) {
       }
     },
     key(e) {
-      if (/^[1-4]$/.test(e.key)) {
+      // Shift changes e.key to punctuation on many keyboard layouts.
+      const digit = e.shiftKey && /^Digit[1-4]$/.test(e.code) ? e.code.at(-1) : e.key;
+      if (/^[1-4]$/.test(digit)) {
         e.preventDefault();
-        bump(+e.key - 1, e.shiftKey ? -1 : 1);
+        bump(+digit - 1, e.shiftKey ? -1 : 1);
       }
       if (e.key === " " && !e.target.closest("button")) {
         e.preventDefault();
@@ -335,6 +386,7 @@ export function mix(main, s, saved) {
         e.preventDefault();
         if (playing) stop();
         scrub((cursor + (e.key === "ArrowLeft" ? -1 : 1) + 0.05) / 4);
+        say(tr("Nota ", "Note ") + (cursor + 1) + " · " + labels[word[cursor]], 2200);
       }
       if (["ArrowUp", "ArrowDown"].includes(e.key) && keys.includes(e.target)) {
         e.preventDefault();

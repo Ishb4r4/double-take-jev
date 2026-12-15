@@ -5,6 +5,13 @@ import { mix } from "./mix.js";
 import { echo } from "./echo.js";
 import { show } from "./show.js";
 import { unpass, pass } from "../src/stage.mjs";
+import { cut } from "./cut.js";
+import { beatSuffix, readInvite } from "../src/duet.mjs";
+import { cutPanel } from "./cut-panel.js";
+import { paradox } from "./paradox.js";
+import { solo } from "./solo.js";
+import { cinema as film } from "./cinema.js";
+import { signal } from "./signal.js";
 import { dig } from "./dig.js";
 import { pack, unpack } from "../src/records.mjs";
 import { cover } from "./cover.js";
@@ -17,10 +24,28 @@ import { modalBody } from "./proof.js";
 const app = document.querySelector("#app");
 const dialogs = ["about", "proof", "inputs", "original", "lab", "video", "notes"];
 const packet = JSON.parse(document.querySelector("#packet").textContent);
+if (packet.archive && document.getElementById("dt-film-en") && document.getElementById("dt-film-pt"))
+  packet.cinema = true;
 const { report } = packet,
   live = report.mode === "jev";
 const photo = new Image();
-photo.src = packet.puzzle;
+// A direct film visit needs the MP4 first. Preserve the entire transfer
+// budget for the movie and start the image when it arrives, or on exit.
+let photoReady;
+const ensurePhoto = () => photoReady ?? reloadPhoto();
+if (!packet.cinema || location.hash !== "#film") ensurePhoto();
+function reloadPhoto() {
+  if (photoReady && !photo.complete) return photoReady;
+  photo.removeAttribute("src");
+  photo.src = packet.puzzle;
+  photoReady = photo.decode().then(
+    () => true,
+    () => false,
+  );
+  return photoReady;
+}
+let token = 0,
+  restoring = false;
 const q = new URLSearchParams(location.search);
 let lang = ["pt", "en"].includes(q.get("lang"))
   ? q.get("lang")
@@ -45,6 +70,8 @@ const state = {
   report,
   live,
   photo,
+  reloadPhoto,
+  ensurePhoto,
   tr,
   count,
   get reduced() {
@@ -109,7 +136,7 @@ function frame() {
     <footer>
     ${btn("proof", '<i class="led"></i>' + (live ? tr("Replay Jev", "Jev replay") : tr("Visão local", "Local vision")) + icon("more"), "status")}
     <div class="line"></div>
-    ${btn("video", icon("code") + tr("Código 3.0", "3.0 code"), "video-code")}
+    ${btn("video", icon("code") + tr("Código do vídeo", "Video code"), "video-code")}
     ${btn("original", icon("image") + "<span>" + tr("Imagem original", "Original image") + "</span>", "source", tr("Imagem original", "Original image"))}
     </footer>
     <dialog aria-labelledby="dialog-title"></dialog>`;
@@ -130,13 +157,14 @@ function home() {
   main.innerHTML = `<section class="cover">
     <div class="intro">
       <div class="eyebrow"><i class="pulse"></i>${tr("Desafio Jev", "Jev challenge")}<b>/</b>TypeSafe AI</div>
-      <h1>${tr("Um logo.", "One logo.")}<br><em>${tr("Quatro notas.", "Four notes.")}</em></h1>
-      <p>${live ? tr(`De ${count()} formas, o Jev viu nove. Suas escolhas viraram música. Qual disco esconde o logo?`, `We cut ${count()} shapes to nine. Jev’s picks became music. Which record hides the logo?`) : tr("Quatro escolhas viraram música. Qual disco esconde o logo?", "Four choices became music. Which record hides the logo?")}</p>
+      <h1>${tr("Quatro notas.", "Four notes.")}<br><em>${tr("Corte duas.", "Cut two.")}</em></h1>
+      <p>${live ? tr(`De ${count()} formas, separamos nove. O Jev escolheu quatro fileiras. Transformamos as escolhas em música. O logo sobrevive com metade das notas?`, `From ${count()} shapes, we kept nine. Jev picked four rows. We turned the picks into music. Can half the notes still find the logo?`) : tr("As quatro pistas viraram música. Dá para achar o logo com duas notas?", "Four clues became music. Can you find the logo with just two notes?")}</p>
       <div class="actions">
-      ${btn("dig", icon("disc") + tr("Faixa secreta", "Hidden track"), "primary")}
-      ${btn("match", icon("scan") + (live ? tr("Você × Jev", "You vs Jev") : tr("Ache o logo", "Find logo")), "outline")}
+      ${btn("cut", icon("note") + tr("Jogar dueto", "Play duet"), "primary")}
+      ${packet.cinema ? btn("film", icon("play") + tr("Filme · 17 s", "17s film"), "outline") : btn("dig", icon("disc") + tr("Faixa secreta", "Hidden track"), "outline")}
       </div>
       <div class="side-games">
+      ${btn("match", icon("scan") + (live ? tr("Você × Jev", "You vs Jev") : tr("Ache o logo", "Find logo")))}
       ${btn("mix", icon("vinyl") + "Remix")}
       ${btn("game", icon("game") + tr("Minta", "Lie to me"), "plain", tr("Minta pra mim", "Lie to me"))}
       ${btn("duel", icon("eye") + tr("Diário", "Daily"), "plain", tr("Diário · Caso do dia", "Daily case"))}
@@ -154,7 +182,37 @@ function home() {
   </section>`;
   return cover(main, packet, photo, reduced);
 }
+// Back takes players back to their duet. The address contains only the
+// challenge. The tab holds at most twelve temporary snapshots in memory.
+const recent = new Map();
+let visitNumber = 0;
+function remember(next) {
+  if (restoring || !main || next === page || !["film", "cut"].includes(page)) return;
+  const data = active?.snapshot?.();
+  if (!data || data.imported) return;
+  try {
+    const index = ++visitNumber;
+    history.replaceState({ dtRound: index }, "");
+    recent.set(index, { page, data, hash: location.hash });
+    if (recent.size > 12) recent.delete(recent.keys().next().value);
+  } catch {}
+}
 function navigate(next = "home", data) {
+  const ticketId = ++token;
+  if (next !== "film") ensurePhoto();
+  if (
+    ["game", "mix", "echo", "match", "duel", "hunt"].includes(next) &&
+    !(photo.complete && photo.naturalWidth)
+  ) {
+    main?.setAttribute("aria-busy", "true");
+    (photo.complete && !photo.naturalWidth ? reloadPhoto() : photoReady).then((ok) => {
+      if (token !== ticketId) return;
+      if (ok) navigate(next, data);
+      else failed();
+    });
+    return;
+  }
+  remember(next);
   active?.destroy?.();
   if (dialog?.open) {
     dialog.close();
@@ -170,13 +228,18 @@ function navigate(next = "home", data) {
         (invitation
           ? ticket(invitation)
           : next === "dig" && data?.album
-            ? pack(data.album)
-            : next === "show" && data?.album
-              ? pass(data.album, data.ghost, data.ghostMode ?? data.mode)
-              : next);
+            ? data.ghost
+              ? "dig-" + pass(data.album, data.ghost, data.ghostMode)
+              : pack(data.album)
+            : next === "cut" && data?.cuts
+              ? "cut-" + data.cuts + beatSuffix(data.rhythm)
+              : next === "show" && data?.album
+                ? pass(data.album, data.ghost, data.ghostMode ?? data.mode)
+                : next);
   if (location.hash !== hash) {
     try {
-      history.replaceState(null, "", location.pathname + location.search + hash);
+      const method = restoring || !main || app.dataset.page === next ? "replaceState" : "pushState";
+      history[method](null, "", location.pathname + location.search + hash);
     } catch {}
   }
   app.dataset.page = next;
@@ -184,20 +247,69 @@ function navigate(next = "home", data) {
   active =
     next === "home"
       ? home()
-      : { game, duel, match, mix, echo, dig, show, hunt: showcase }[next](main, state, data);
+      : { game, duel, match, mix, echo, dig, show, cut, film, hunt: showcase }[next](main, state, data);
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }
 function modal(id, tracks) {
+  ensurePhoto();
   if (!dialog.open) active?.suspend?.();
   dialog.innerHTML = `<article class="dialog-content ${id}">${btn("close", icon("close"), "close", tr("Fechar", "Close"))}<div class="modal-body"></div></article>`;
-  if (id === "sleeve") sleeve(dialog.querySelector(".modal-body"), state, tracks);
+  if (id === "cut-info" || id === "cut-share")
+    cutPanel(dialog.querySelector(".modal-body"), state, id, tracks);
+  else if (id === "solo") solo(dialog.querySelector(".modal-body"), state, tracks);
+  else if (id === "paradox") paradox(dialog.querySelector(".modal-body"), state, tracks);
+  else if (id === "signal") signal(dialog.querySelector(".modal-body"), state, tracks);
+  else if (id === "sleeve") sleeve(dialog.querySelector(".modal-body"), state, tracks);
   else modalBody(dialog.querySelector(".modal-body"), id, state, id === "proof" ? active?.proof?.() : null);
   if (!dialog.open) dialog.showModal();
   else dialog.querySelector(".close").focus({ preventScroll: true });
   dialog.scrollTop = 0;
   document.body.classList.add("open");
 }
+// A fast second tap must not press an unrelated button that just
+// appeared underneath the first. Repeated notes and keys stay responsive.
+let lastTap = null,
+  down;
+app.addEventListener(
+  "pointerdown",
+  (e) => {
+    down = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+  },
+  true,
+);
+app.addEventListener(
+  "click",
+  (e) => {
+    const action = e.target.closest("[data-do]")?.dataset.do;
+    if (!e.detail || !action || !down) return;
+    const now = down;
+    down = null;
+    if (
+      lastTap &&
+      now.time - lastTap.time < 340 &&
+      Math.hypot(now.x - lastTap.x, now.y - lastTap.y) < 16 &&
+      ((lastTap.action === "cut" && /^ct-(play|demo|pad\d)$/.test(action)) ||
+        (/^ct-(demo|test|trade|retry|duo|reset)$/.test(lastTap.action) &&
+          lastTap.action !== action &&
+          /^(ct-(test|trade|retry|duo|tip|play|reset|choose\d)|dig)$/.test(action)) ||
+        (lastTap.action === "film-verify" && action === "film-third") ||
+        (lastTap.action === "film-third" && action === "film-twins") ||
+        (lastTap.action === "th-pull" && /^(th-pull|ct-choose\d|ct-(play|tip))$/.test(action)) ||
+        (lastTap.action === "film" && /^film-(pad\d|see\d|play|reset|save|vote)$/.test(action)) ||
+        (lastTap.action === "dig-check" &&
+          ["dig-stage", "dig-inspect", "echo", "dig-reveal"].includes(action)) ||
+        (lastTap.action === "ready" && ["undo", "row0", "row1", "row2"].includes(action)) ||
+        (/^sh-(play|calm|listen)$/.test(lastTap.action) && /^sh-(back|pick\d|tap|pause|hear)$/.test(action)))
+    ) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    lastTap = { ...now, action };
+  },
+  true,
+);
 app.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]");
   if (!b || b.disabled) return;
@@ -226,6 +338,8 @@ app.addEventListener("click", (e) => {
     return;
   }
   if (
+    page !== "cut" &&
+    page !== "film" &&
     page !== "mix" &&
     page !== "echo" &&
     page !== "dig" &&
@@ -235,7 +349,8 @@ app.addEventListener("click", (e) => {
     !id.startsWith("cell")
   )
     audio.play(id === "game" || id === "hunt" ? "start" : "click");
-  if (["home", "game", "hunt", "match", "duel", "mix", "echo", "dig", "show"].includes(id)) navigate(id);
+  if (["home", "game", "hunt", "match", "duel", "mix", "echo", "dig", "show", "cut", "film"].includes(id))
+    navigate(id);
   else if (id === "lang") {
     lang = tr("en", "pt");
     try {
@@ -246,6 +361,7 @@ app.addEventListener("click", (e) => {
     navigate(page, active?.snapshot?.());
   } else if (id === "close") dialog.close();
   else if (dialogs.includes(id)) modal(id);
+  else if (id === "album-back") dialog.close();
   else if (id === "json")
     download(
       "double-take-" + report.mode + ".json",
@@ -255,11 +371,24 @@ app.addEventListener("click", (e) => {
 });
 window.addEventListener("keydown", (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || dialog?.open || e.repeat) return;
-  if (e.key === "Escape" && page !== "home") navigate();
-  else active?.key?.(e);
+  if (e.key === "Escape" && page !== "home") {
+    if (!active?.escape?.()) navigate();
+  } else active?.key?.(e);
 });
 function openRoute() {
   const route = location.hash.slice(1);
+  const back = recent.get(history.state?.dtRound);
+  if (back && back.hash === location.hash) return navigate(back.page, back.data);
+  if (route.startsWith("cut-")) {
+    const data = readInvite(route);
+    if (data) return navigate("cut", data);
+    navigate("cut");
+    main.querySelector(".ct-live").textContent = tr(
+      "Convite incompleto. Comece com quatro notas.",
+      "Incomplete invitation. Start with four notes.",
+    );
+    return;
+  }
   if (route.startsWith("show-")) {
     const info = unpass(report, route);
     if (info) return navigate("show", info);
@@ -272,6 +401,10 @@ function openRoute() {
     );
     main.querySelector(".intro").append(error);
     return;
+  }
+  if (route.startsWith("dig-show-")) {
+    const info = unpass(report, route.slice(4));
+    if (info?.ghost) return navigate("dig", { ...info, ghostMode: info.mode });
   }
   if (route.startsWith("dig-")) {
     const album = unpack(report, route);
@@ -304,22 +437,40 @@ function openRoute() {
     modal(route);
   } else
     navigate(
-      ["game", "hunt", "duel", "match", "mix", "echo", "dig", "show"].includes(route) ? route : "home",
+      ["game", "hunt", "duel", "match", "mix", "echo", "dig", "show", "cut", "film"].includes(route)
+        ? route
+        : "home",
     );
 }
-photo
-  .decode()
-  .then(() => {
+function failed() {
+  app.innerHTML =
+    '<section class="vs-wait"><p>' +
+    tr("Falha ao abrir o jogo.", "The game could not load.") +
+    '</p><button class="primary">' +
+    tr("Recarregar", "Reload") +
+    "</button></section>";
+  app.querySelector("button").onclick = () => location.reload();
+}
+
+function visit() {
+  const currentLang = new URLSearchParams(location.search).get("lang");
+  if (["pt", "en"].includes(currentLang)) lang = currentLang;
+  restoring = true;
+  try {
     openRoute();
-    window.addEventListener("hashchange", openRoute);
-  })
-  .catch((error) => {
-    app.innerHTML =
-      '<section class="vs-wait"><p>' +
-      tr("Falha ao abrir o jogo.", "The game could not load.") +
-      '</p><button class="primary">' +
-      tr("Recarregar", "Reload") +
-      "</button></section>";
-    app.querySelector("button").onclick = () => location.reload();
-    console.error(error);
+  } finally {
+    restoring = false;
+  }
+}
+// The opening, turntable, stage and two-note experiment accept input even
+// while the JPEG is in flight. Games that need its pixels wait for decode.
+const initial = location.hash.slice(1);
+window.addEventListener("hashchange", visit);
+if (!initial || /^(show|dig|cut|proof|film)(-|$)/.test(initial)) {
+  visit();
+} else {
+  const first = token;
+  photoReady.then((ok) => {
+    if (first === token) ok ? visit() : failed();
   });
+}

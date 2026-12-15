@@ -218,6 +218,23 @@ try {
     await page("ready");
     await tap("sh-listen");
     await page("concert");
+    // The PCM export and the audio device become ready independently.
+    // Observe both before opening the download. A rejected audio startup
+    // must fail explicitly instead of timing out on a detached button.
+    await p.waitForFunction(() => {
+      const stage = document.querySelector("[data-show]");
+      return (
+        stage &&
+        (stage.dataset.show !== "concert" ||
+          (stage.dataset.audio === "running" && stage.querySelector("[data-do=sh-save]:enabled")))
+      );
+    });
+    assert.equal(
+      await p.locator("[data-show]").getAttribute("data-audio"),
+      "running",
+      "Just listen requires a working Web Audio output. Check the browser's audio device.",
+    );
+    assert.equal(await button("sh-save").isEnabled(), true);
     await pose("listen");
     const { pcm, hz } = readWav(await save("sh-save"));
     const listened = listen(pcm, hz, true);

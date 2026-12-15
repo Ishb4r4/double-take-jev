@@ -1,15 +1,19 @@
 import { deal, decode, encode, labels, rng } from "../src/code.mjs";
 import { glass } from "./glass.js";
 
-// Only four small integers at most; no account, chosen symbol or image is persisted.
+// Only the shuffle and 1–3 answers are kept. Never record the secret symbol.
+// An in-memory copy lets Home → Classic work even if storage is unavailable.
 const sessionKey = "double-take:classic:1";
+let pending;
 function readRound() {
+  let data = pending;
   try {
-    const data = JSON.parse(sessionStorage.getItem(sessionKey));
+    if (data === undefined) data = JSON.parse(sessionStorage.getItem(sessionKey));
     if (
       Number.isInteger(data?.seed) &&
       data.seed >>> 0 === data.seed &&
       Array.isArray(data.answers) &&
+      data.answers.length > 0 &&
       data.answers.length < 4 &&
       data.answers.every((v) => v === 0 || v === 1 || v === 2)
     )
@@ -19,6 +23,7 @@ function readRound() {
   }
 }
 function saveRound(data) {
+  pending = data;
   try {
     if (data) sessionStorage.setItem(sessionKey, JSON.stringify(data));
     else sessionStorage.removeItem(sessionKey);
@@ -66,7 +71,10 @@ export function game(main, s, saved) {
       .join("")}</div>`;
   }
   function progress() {
-    return `<div class="progress" aria-label="${tr("Respostas", "Answers")}">${[0, 1, 2, 3].map((k) => `<div class="${k === answers.length ? "now" : k < answers.length ? "past" : ""}"><span>${k + 1}</span>${labels[answers[k]] ?? "·"}</div>`).join("")}</div>`;
+    const summary = answers.length
+      ? tr("Respostas", "Answers") + ", " + answers.map((v) => labels[v]).join(", ")
+      : tr("Nenhuma resposta", "No answers yet");
+    return `<div class="progress" role="img" aria-label="${summary}">${[0, 1, 2, 3].map((k) => `<div class="${k === answers.length ? "now" : k < answers.length ? "past" : ""}"><span>${k + 1}</span>${labels[answers[k]] ?? "·"}</div>`).join("")}</div>`;
   }
   const back = () => btn("home", icon("back") + tr("Início", "Home"), "back", tr("Início", "Home"));
   const notice = tr("Uma mentira permitida", "One lie allowed");
@@ -159,7 +167,7 @@ export function game(main, s, saved) {
     );
   }
   function render(flip = false) {
-    saveRound(begun && answers.length < 4 ? { seed, answers } : null);
+    saveRound(begun && answers.length > 0 && answers.length < 4 ? { seed, answers: answers.slice() } : null);
     const before = new Map();
     if (flip && !reduced)
       for (const p of main.querySelectorAll("[data-piece]"))
@@ -277,7 +285,6 @@ export function game(main, s, saved) {
   render();
   return {
     action,
-    destroy: () => saveRound(null),
     snapshot: () => ({ seed, begun, answers: answers.slice(), checking, actual }),
     key(e) {
       const k = labels.indexOf(e.key.toUpperCase());
@@ -288,10 +295,11 @@ export function game(main, s, saved) {
         action("undo");
       }
       if ((e.key === "Enter" || e.code === "Space") && !e.target.closest("button")) {
-        e.preventDefault();
-        if (!begun) action("ready");
-        else if (answers.length === 4 && !checking)
-          action(actual !== null && actual !== decode(deck.rounds, answers).id ? "retry" : "again");
+        const primary = main.querySelector("button.primary:not(:disabled)");
+        if (primary) {
+          e.preventDefault();
+          primary.click();
+        }
       }
     },
   };

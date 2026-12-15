@@ -38,7 +38,7 @@ export function voice(note, duration = 0.64, hz = rate) {
 
 let accompaniment;
 const leadCache = [];
-function put(signal, start, sound, gain = 1) {
+export function put(signal, start, sound, gain = 1) {
   const base = Math.round(start * rate);
   for (let i = 0, n = Math.min(sound.length, signal.length - base); i < n; i++)
     signal[base + i] += sound[i] * gain;
@@ -46,7 +46,7 @@ function put(signal, start, sound, gain = 1) {
 
 // Bed is generated once and is identical for all 81 possible messages.
 // Fmaj9 → G6 → Am9. A little swing on the off beats.
-export function backing() {
+export function backing(includePickup = true) {
   const n = Math.round(loopSeconds * rate),
     track = new Float32Array(n),
     random = rng(234567);
@@ -56,14 +56,15 @@ export function backing() {
       track[i + offset] += sample(i / rate) * Math.min(1, (N - i) / 330);
     }
   }
-  for (let j = 0; j < 2; j++) {
-    const [x, y] = chimes[j];
-    synth(
-      j * 0.1,
-      0.195,
-      (t) => env(t, 0.004, 0.07) * (0.151 * wave(x * t) + 0.128 * wave(y * t) + 0.032 * wave(2 * x * t)),
-    );
-  }
+  if (includePickup)
+    for (let j = 0; j < 2; j++) {
+      const [x, y] = chimes[j];
+      synth(
+        j * 0.1,
+        0.195,
+        (t) => env(t, 0.004, 0.07) * (0.151 * wave(x * t) + 0.128 * wave(y * t) + 0.032 * wave(2 * x * t)),
+      );
+    }
   for (const [index, root, chord] of [
     [0, 41, [53, 57, 60, 64, 67]],
     [2, 43, [55, 59, 62, 64, 67]],
@@ -137,7 +138,7 @@ export function backing() {
 }
 
 const bellCache = [];
-function pling(n) {
+export function pling(n) {
   const snd = new Float32Array(Math.round(0.208 * rate));
   for (let i = 0; i < snd.length; i++) {
     const t = i / rate,

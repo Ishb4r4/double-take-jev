@@ -2,6 +2,49 @@ import { decode, labels } from "../src/code.mjs";
 import { celebrate } from "./celebrate.js";
 import { archiveFor, loadError } from "./archive.js";
 
+// Describe silhouette and relative position, never the right row or cell.
+// The supplied board has nine distinct crop sizes. Use its descriptions
+// only for this photo, even if a new deal rearranges all the strips.
+export function pictureNames(report, tr) {
+  if (report.input.puzzle === "2b374ae7a68eebcf6bbe798e197581b2d5b959a2c551b59e192a7306f60dc56b") {
+    const shapes = {
+      "19x19": tr("dois anéis ao lado de uma barra", "two rings beside a bar"),
+      "21x30": tr("elos verticais com um cubo no meio", "upright links with a cube between them"),
+      "26x23": tr("coração com ponta de losango", "heart with a diamond tip"),
+      "29x32": tr("arco sobre um cubo à esquerda", "arch above a cube on the left"),
+      "23x24": tr("hexágono com dois ganchos", "hexagon with two hooks"),
+      "26x21": tr("nuvem com alça à direita", "cloud with a loop on the right"),
+      "31x32": tr("cubo largo com círculo no meio", "wide cube with a circle in the middle"),
+      "29x26": tr("arco com ponto e elo inclinado", "arch with a dot and a slanted link"),
+      "30x28": tr("dois elos ovais com pontos", "two oval links with dots"),
+    };
+    const names = report.candidates.map(({ w, h }) => shapes[w + "x" + h]);
+    if (names.every(Boolean))
+      return {
+        target: tr(
+          "cubo pequeno entre dois elos angulares, um acima do outro",
+          "small cube between two angular links, one above the other",
+        ),
+        names,
+      };
+  }
+  // A different board can have different shapes. Give comparable proportions,
+  // relative to a height of ten, without identifying a candidate as the logo.
+  return {
+    target: tr(
+      "cubo entre dois elos, cerca de 7 de largura por 10 de altura",
+      "cube between two links, about 7 wide by 10 high",
+    ),
+    names: report.candidates.map(({ w, h }, i) => {
+      const width = Math.round((10 * w) / h);
+      return tr(
+        `símbolo ${i + 1}, largura ${width} e altura 10`,
+        `symbol ${i + 1}, ${width} wide by 10 high`,
+      );
+    }),
+  };
+}
+
 // A blind human run on the same strips. No prior answer or coordinate is shown.
 export function match(main, s, saved) {
   const { tr, report, btn, icon, audio, live, packet } = s;
@@ -16,7 +59,9 @@ export function match(main, s, saved) {
     lab = saved?.lab?.slice() ?? null;
   const home = () => btn("home", icon("back") + tr("Início", "Home"), "vs-back");
   const shot = (path, alt = "") => `<img src="${data.url(path)}" alt="${alt}" draggable="false">`;
-  const target = () => shot(data.plan.state.target, tr("Logo da TypeSafe", "TypeSafe symbol"));
+  const pictures = pictureNames(report, tr);
+  const target = () =>
+    shot(data.plan.state.target, tr("Logo da TypeSafe", "TypeSafe symbol") + ", " + pictures.target);
   const code = (a) => a.map((v) => labels[v]).join("");
 
   const pitch = () =>
@@ -54,14 +99,21 @@ export function match(main, s, saved) {
     }
     main.innerHTML = `<section class="vs">
    <div class="vs-copy">
-    <div class="eyebrow"><i class="pulse"></i>${pitch()} <b>/</b> 0${k} &nbsp;·&nbsp; 05</div>
-    <h2 tabindex="-1">${title}</h2>
-    <div class="vs-ref">${target()}<p>${tip}</p></div>
-    <div class="vs-progress" aria-label="${tr("Respostas", "Answers")}">${[0, 1, 2, 3, 4].map((i) => `<b class="${i === step ? "here" : ""}">${i === 4 ? icon("scan") : (labels[rows[i]] ?? "·")}</b>`).join("")}</div>
+    <div id="vs-step" class="eyebrow"><i class="pulse"></i>${pitch()} <b>/</b> 0${k} &nbsp;·&nbsp; 05</div>
+    <h2 tabindex="-1" aria-describedby="vs-step vs-ref">${title}</h2>
+    <div id="vs-ref" class="vs-ref">${target()}<p>${tip}</p></div>
+    <div class="vs-progress" role="img" aria-label="${rows.length ? tr("Respostas", "Answers") + ", " + rows.map((v) => labels[v]).join(", ") : tr("Nenhuma resposta", "No answers yet")}">${[0, 1, 2, 3, 4].map((i) => `<b class="${i === step ? "here" : ""}">${i === 4 ? icon("scan") : (labels[rows[i]] ?? "·")}</b>`).join("")}</div>
     <div class="vs-caption">${live ? tr("Imagens originais da requisição ao Jev.", "Original images from the Jev request.") : tr("Imagens da execução local.", "Images from the local run.")}</div>
    </div>
    <div class="vs-play">${grid ? atlas() : labels.map(strip).join("")}</div>
    <div class="vs-nav">${home()}${step ? btn("vs-undo", icon("redo") + tr("Desfazer", "Undo"), "vs-back") : ""}</div></section>`;
+    main.querySelectorAll(".vs-play button").forEach((button, i) => {
+      const ids = grid ? [deck.atlas[i]] : deck.rounds[step][i];
+      const key = grid ? String(i + 1) : labels[i];
+      button.setAttribute("aria-label", button.title + ", " + ids.map((id) => pictures.names[id]).join(", "));
+      button.setAttribute("aria-keyshortcuts", key);
+      button.title = tr("Tecle ", "Press ") + key;
+    });
     main.querySelector("h2").focus({ preventScroll: true });
   }
   function results() {
@@ -93,21 +145,26 @@ export function match(main, s, saved) {
               "A posição está certa, mas duas ou mais linhas erradas apontam para outro símbolo.",
               "Right tile, but two or more misses point to another symbol.",
             );
-    const line = (label, a, pos) =>
-      `<div class="vs-line"><span>${label}</span>${a.map((v, k) => `<b class="${v === truth[k] ? "yes" : "no"}">${labels[v]}</b>`).join("")}<b class="${pos === result.id ? "yes" : "no"}">${icon(pos === result.id ? "check" : "close")}</b><strong>${score(a) + Number(pos === result.id)}/5</strong></div>`;
+    const line = (label, a, pos) => {
+      const hits = score(a) + Number(pos === result.id);
+      const choices = a.map((v, k) => labels[v] + (v === truth[k] ? "" : tr(" errada", " wrong"))).join(", ");
+      const place =
+        pos === result.id ? tr("posição certa", "correct tile") : tr("posição errada", "wrong tile");
+      return `<div class="vs-line" role="img" aria-label="${label}, ${choices}, ${place}, ${hits}/5"><span>${label}</span>${a.map((v, k) => `<b class="${v === truth[k] ? "yes" : "no"}">${labels[v]}</b>`).join("")}<b class="${pos === result.id ? "yes" : "no"}">${icon(pos === result.id ? "check" : "close")}</b><strong>${hits}/5</strong></div>`;
+    };
     const actions = `<div class="vs-options">${btn("vs-song", icon("vinyl") + tr("Ouvir jogada", "Play my picks"), "primary")}${btn("vs-again", icon("redo") + tr("Repetir", "Retry"), "outline")}</div>`;
     main.innerHTML = `<section class="vs vs-end"><div class="vs-copy">
    <div class="eyebrow"><i class="pulse"></i>${pitch()} <b>/</b> ${tr("Resultado", "Result")}</div>
-   <h2 tabindex="-1">${title}</h2><p class="vs-text">${desc}</p>
-   <div class="vs-score">${line(you, rows, deck.atlas[cell])}${line(opponent, reading.rows, reading.spatial)}</div>
+   <h2 tabindex="-1" aria-describedby="vs-outcome vs-score">${title}</h2><p id="vs-outcome" class="vs-text">${desc}</p>
+   <div id="vs-score" class="vs-score">${line(you, rows, deck.atlas[cell])}${line(opponent, reading.rows, reading.spatial)}</div>
    <div class="vs-caption">${tr("4 linhas + posição · comparação com o registro salvo", "4 rows + tile · compared with the saved run")}</div>
    ${actions}</div>
    <div class="vs-machine">
-    <div class="vs-meter"><span>${tr("Simule o código", "Test the code")}</span>${btn("vs-reset", icon("redo") + tr("Restaurar", "Reset"), "vs-back")}</div>
+    <div class="vs-meter"><span>${tr("Simule as linhas", "Test the rows")}</span>${btn("vs-reset", icon("redo") + tr("Usar alvo", "Use target"), "vs-back")}</div>
     <canvas width="860" height="420" aria-hidden="true"></canvas>
     <div class="vs-feedback" role="status"></div>
     <div class="vs-lab"></div>
-    <p>${tr("Esta é uma cópia do código correto. Troque uma letra, depois duas. O recorte muda?", "Start with a copy of the correct code. Flip one letter, then two. Does the crop move?")}</p>
+    <p>${tr("Comece com suas quatro letras e troque uma de cada vez. A posição na grade só conta no placar.", "Start with your four letters and change one at a time. Your tile only counts on the scoreboard.")}</p>
    </div>
    <div class="vs-nav">${home()}${btn("duel", icon("scan") + tr("Caso do dia", "Daily case"), "vs-back")}${btn("proof", icon("eye") + tr("Ver prova", "View proof"), "vs-back")}</div>
    </section>`;
@@ -115,14 +172,14 @@ export function match(main, s, saved) {
     main.querySelector("h2").focus({ preventScroll: true });
   }
   function simulate() {
-    lab ??= result.word.slice();
+    // Keep the player's score and the editable experiment independent.
+    lab ??= rows.slice();
     const decoded = decode(deck.rounds, lab);
     const pos = report.candidates[decoded.id],
       ok = decoded.id === result.id;
     const box = main.querySelector(".vs-machine");
     box.classList.toggle("vs-reject", !ok);
     const coords = "X " + pos.x + " · Y " + pos.y;
-    box.querySelector(".vs-feedback").setAttribute("aria-label", coords);
     box.querySelector(".vs-lab").innerHTML = lab
       .map((v, i) =>
         btn(
@@ -139,8 +196,14 @@ export function match(main, s, saved) {
         : tr("Corrigido", "Repaired")
       : tr("Vetado", "Vetoed");
     box.querySelector(".vs-feedback").innerHTML =
-      `<b>${icon(ok ? "check" : "close")}${verdict}</b><span>${code(lab)} → ${code(decoded.word)}</span>`;
-    const c = box.querySelector("canvas").getContext("2d");
+      `<b>${icon(ok ? "check" : "close")}${verdict}</b><span>${code(lab)} → ${code(decoded.word)}</span><span class="vs-detail">${pictures.names[decoded.id]}, ${coords}</span>`;
+    const canvas = box.querySelector("canvas");
+    const c = canvas.getContext("2d");
+    if (!c) {
+      canvas.hidden = true;
+      box.querySelector(".vs-detail").classList.remove("vs-detail");
+      return;
+    }
     c.fillStyle = "#08060b";
     c.fillRect(0, 0, 860, 420);
     const scale = Math.min(548 / s.photo.width, 372 / s.photo.height);
@@ -199,7 +262,7 @@ export function match(main, s, saved) {
     if (cell >= 0) {
       if (id === "vs-song") return s.navigate("mix", { word: rows, fromMatch: true, autoPlay: true });
       if (id === "vs-reset") {
-        lab = null;
+        lab = result.word.slice();
         simulate();
       }
       if (/^bit[0-3]$/.test(id)) {
@@ -242,6 +305,7 @@ export function match(main, s, saved) {
   init();
   return {
     action,
+    proof: () => (lab ? { word: lab.slice(), simulation: true } : null),
     destroy() {
       dead = true;
     },

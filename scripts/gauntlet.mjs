@@ -68,7 +68,10 @@ for (const word of words) {
   const evidence = structuredClone(report.evidence);
   const a = evidence.answers;
   word.forEach((r, i) => {
-    a["row" + (i + 1)].choice = labels[r];
+    const reply = a["row" + (i + 1)];
+    reply.choice = labels[r];
+    reply.probabilities = { A: 0, B: 0, C: 0, [reply.choice]: 1 };
+    reply.confidence = 1;
   });
   for (const [cell, id] of report.deck.atlas.entries()) {
     const x = cell % 3,
