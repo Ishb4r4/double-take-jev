@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>BITI · The Midnight Line</title>
+ <meta name="robots" content="noindex, follow">
+ <link rel="canonical" href="https://ishb4r4.github.io/BITI/">
+ <meta property="og:title" content="BITI · The Midnight Line">
+ <meta property="og:image" content="https://ishb4r4.github.io/BITI/assets/cover.jpg">
+ <meta name="referrer" content="no-referrer">
+ <meta name="theme-color" content="#141933">
+ <noscript><meta http-equiv="refresh" content="0; URL=https://ishb4r4.github.io/BITI/"></noscript>
+ <style>
+ html{background:#11152d;color:#ffefcf;font:18px system-ui;text-align:center}
+ body{min-height:92vh;display:grid;place-items:center}h1{font:900 68px Georgia,serif;letter-spacing:.05em;margin:0 0 24px}
+ a{display:inline-block;background:#c01d58;padding:14px 22px;border-radius:12px;color:white;font-weight:700;text-decoration:none}
+ </style>
+</head>
+<body>
+ <main><h1>BITI</h1><a id="go" href="https://ishb4r4.github.io/BITI/">Play · Jogar</a></main>
+ <script>
+ const next=new URL("https://ishb4r4.github.io/BITI/");
+ const language=new URL(location.href).searchParams.get("lang");
+ if(language==="pt"||language==="en")next.searchParams.set("lang",language);
+ const modern=/^#(?:case-(?:[1-9]|1[012])|bluff|write|today|day-[0-9]{8}|ink-[0-9a-f](?:[0-8]{5}[0-9a-j]{5}|[0-8]{6}[0-9a-t]{6})[0-9a-u]|trap-[12]-(?:[a-c]{7}|[a-f]{9})-[0-9a-u])$/;
+ if(modern.test(location.hash))next.hash=location.hash;
+ else if(/^#lie(?:-|$)/i.test(location.hash))next.hash="bluff";
+ else if(/^#(?:film|cut|mix|dig|show|echo|recital)(?:-|$)/i.test(location.hash))next.hash="case-3";
+ document.getElementById("go").href=next.href;
+ location.replace(next.href);
+ </script>
+</body>
+</html>
